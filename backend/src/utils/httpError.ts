@@ -2,6 +2,7 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'CAPACITY_EXCEEDED'
   | 'UNAUTHORIZED'
+  | 'INVALID_CREDENTIALS'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'ROOM_UNAVAILABLE'
@@ -11,6 +12,8 @@ export type ErrorCode =
   | 'EMAIL_EXISTS'
   | 'ROOM_HAS_BOOKINGS'
   | 'RATE_LIMITED'
+  | 'SERVICE_UNAVAILABLE'
+  | 'GATEWAY_TIMEOUT'
   | 'INTERNAL_ERROR';
 
 export class HttpError extends Error {
