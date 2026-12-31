@@ -90,7 +90,7 @@ export function RoomCard({
 
           <div className="mt-8 flex flex-wrap items-end justify-between gap-5 border-t border-limestone pt-6">
             <div>
-              <p className="font-serif text-3xl text-ocean tabular-nums">
+              <p className="font-serif text-3xl text-ocean lining-nums tabular-nums">
                 {formatCurrency(room.pricePerNight)}
               </p>
               <p className="text-[10px] uppercase tracking-[0.2em] text-slateink">
@@ -155,7 +155,7 @@ export function RoomCard({
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-3 pt-4">
           <div className="flex items-baseline gap-1.5">
-            <span className="font-serif text-2xl text-ocean tabular-nums">
+            <span className="font-serif text-2xl text-ocean lining-nums tabular-nums">
               {formatCurrency(room.pricePerNight)}
             </span>
             <span className="text-[10px] uppercase tracking-[0.18em] text-slateink">
