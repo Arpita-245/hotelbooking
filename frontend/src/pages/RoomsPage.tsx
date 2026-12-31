@@ -238,7 +238,6 @@ export function RoomsPage() {
     reloadKey,
   ]);
 
-  const filterKey = `${urlValues.roomType}|${urlValues.guests}|${urlValues.minPrice}|${urlValues.maxPrice}|${urlValues.checkIn}|${urlValues.checkOut}|${urlValues.search}`;
 
   return (
     <div className="subpage-shell">
@@ -339,7 +338,6 @@ export function RoomsPage() {
             </div>
           ) : (
             <div
-              key={filterKey}
               className={`transition-opacity duration-200 ${loading ? 'opacity-55' : 'opacity-100'}`}
             >
               {rooms.map((room, idx) => (
