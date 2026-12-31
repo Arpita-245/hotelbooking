@@ -53,6 +53,9 @@ export function AdminPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
   const [roomsError, setRoomsError] = useState<string | null>(null);
+  const roomsReqRef = useRef(0);
+  const roomsAbortRef = useRef<AbortController | null>(null);
+  const successTimerRef = useRef<number | null>(null);
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -123,19 +126,31 @@ export function AdminPage() {
 
   const loadRooms = useCallback(async () => {
     if (!isAdmin) return;
+    roomsAbortRef.current?.abort();
+    const controller = new AbortController();
+    roomsAbortRef.current = controller;
+    const reqId = ++roomsReqRef.current;
+
     setRoomsLoading(true);
     setRoomsError(null);
     try {
-      const res = await api.getRooms({ includeUnavailable: true });
-      setRooms(res.data);
+      const res = await api.getRooms({ includeUnavailable: true }, controller.signal);
+      if (reqId === roomsReqRef.current) {
+        setRooms(res.data);
+      }
     } catch (err) {
-      setRoomsError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Unable to load room inventory.',
-      );
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId === roomsReqRef.current) {
+        setRoomsError(
+          err instanceof ApiClientError
+            ? err.message
+            : 'Unable to load room inventory.',
+        );
+      }
     } finally {
-      setRoomsLoading(false);
+      if (reqId === roomsReqRef.current) {
+        setRoomsLoading(false);
+      }
     }
   }, [isAdmin]);
 
@@ -144,6 +159,9 @@ export function AdminPage() {
       void loadStats();
       void loadRooms();
     }
+    return () => {
+      roomsAbortRef.current?.abort();
+    };
   }, [isAdmin, loadStats, loadRooms]);
 
   useEffect(() => {
@@ -155,9 +173,23 @@ export function AdminPage() {
     };
   }, [isAdmin, loadBookings]);
 
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
+
   const flashSuccess = (message: string) => {
     setActionSuccess(message);
-    window.setTimeout(() => setActionSuccess((prev) => (prev === message ? null : prev)), 4000);
+    if (successTimerRef.current !== null) {
+      window.clearTimeout(successTimerRef.current);
+    }
+    successTimerRef.current = window.setTimeout(() => {
+      setActionSuccess((prev) => (prev === message ? null : prev));
+      successTimerRef.current = null;
+    }, 4000);
   };
 
   const handleCancelBooking = async () => {
@@ -198,9 +230,16 @@ export function AdminPage() {
       setEditingRoom(null);
       void loadStats();
     } catch (err) {
-      setRoomSaveError(
-        err instanceof ApiClientError ? err.message : 'Unable to save room.',
-      );
+      if (err instanceof ApiClientError) {
+        const detailLines = err.details
+          ? Object.entries(err.details)
+              .flatMap(([field, msgs]) => msgs.map((m) => `${field}: ${m}`))
+              .join(' ')
+          : '';
+        setRoomSaveError(detailLines ? `${err.message} ${detailLines}` : err.message);
+      } else {
+        setRoomSaveError('Unable to save room.');
+      }
     } finally {
       setRoomSaving(false);
     }
