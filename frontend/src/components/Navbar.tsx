@@ -404,7 +404,8 @@ export function Navbar() {
             {user ? (
               <div className="flex items-center gap-2">
                 <Link
-                  to={user.role === 'admin' ? '/admin' : '/bookings'}
+                  to="/profile"
+                  title="Account profile"
                   className={`inline-flex items-center gap-1.5 whitespace-nowrap border px-3 py-2 text-[11px] font-medium transition-[background-color,border-color,color] duration-300 ease-out ${
                     inverted
                       ? 'border-white/30 bg-white/10 text-porcelain hover:bg-white/20'
