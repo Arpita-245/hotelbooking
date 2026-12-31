@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import gsap from 'gsap';
 import { ArrowLeft, ArrowRight, CalendarX2, Check, Clock, Users } from 'lucide-react';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { PageLoader } from '../components/LoadingSkeleton';
+import { MagneticButton } from '../components/MagneticButton';
 import { RoomImage } from '../components/RoomImage';
 import { AvailabilityBadge } from '../components/StatusBadge';
 import { api, ApiClientError } from '../lib/api';
@@ -18,6 +20,8 @@ export function RoomDetailPage() {
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const heroWrapRef = useRef<HTMLDivElement>(null);
 
   const initialCheckIn = searchParams.get('checkIn') ?? '';
   const initialCheckOut = searchParams.get('checkOut') ?? '';
@@ -56,7 +60,7 @@ export function RoomDetailPage() {
         setError(
           err instanceof ApiClientError
             ? err.message
-            : 'Unable to load this room right now.',
+            : 'Unable to load this residence right now.',
         );
       })
       .finally(() => {
@@ -66,8 +70,22 @@ export function RoomDetailPage() {
     return () => controller.abort();
   }, [numericId]);
 
+  useEffect(() => {
+    if (!room || !heroWrapRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        heroWrapRef.current,
+        { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.03 },
+        { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.05, ease: 'power3.out' },
+      );
+    }, heroWrapRef);
+    return () => ctx.revert();
+  }, [room]);
+
   if (loading) {
-    return <PageLoader label="Loading suite details…" />;
+    return <PageLoader label="Loading residence details" />;
   }
 
   if (error || !room) {
@@ -75,14 +93,14 @@ export function RoomDetailPage() {
       <div className="editorial-container py-16">
         <Link
           to="/rooms"
-          className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-mutedstone hover:text-espresso"
+          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-slateink hover:text-ocean"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Rooms
+          Back to Residences
         </Link>
         <div className="mt-8">
           <ErrorBanner
-            title="Suite not found"
+            title="Residence not found"
             message={error ?? 'This accommodation could not be located.'}
           />
         </div>
@@ -104,97 +122,117 @@ export function RoomDetailPage() {
       <div className="editorial-container">
         <Link
           to="/rooms"
-          className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-mutedstone transition-colors hover:text-espresso"
+          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-slateink transition-colors hover:text-ocean"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to All Rooms
+          Back to All Residences
         </Link>
 
-        {/* Hero Image */}
-        <div className="mt-6 overflow-hidden rounded-sm border border-stoneborder bg-white shadow-card">
+        {/* Expansive Hero Photo with GSAP Clip Reveal */}
+        <div ref={heroWrapRef} className="mt-6 overflow-hidden border border-limestone bg-sand">
           <RoomImage
             src={room.imageUrl}
             alt={`${room.name} interior view`}
-            aspectClassName="aspect-[16/9] max-h-[580px] w-full"
+            aspectClassName="aspect-[16/9] max-h-[620px] w-full"
             eager
+            highPriority
           />
         </div>
 
-        {/* Details & Booking Sidebar */}
-        <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
-          {/* Main Column */}
-          <div className="space-y-10 lg:col-span-7">
-            <div className="border-b border-stoneborder pb-8">
+        {/* Content & Sticky Reservation Panel */}
+        <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-12 lg:col-span-7">
+            <div className="border-b border-limestone pb-10">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="editorial-eyebrow">{room.roomType}</span>
                 {!room.isAvailable && <AvailabilityBadge isAvailable={false} />}
               </div>
-              <h1 className="mt-2.5 font-serif text-4xl leading-tight text-espresso sm:text-5xl">
+              <h1 className="mt-3 font-serif text-5xl leading-[1.03] text-ocean sm:text-6xl">
                 {room.name}
               </h1>
 
-              <div className="mt-5 flex flex-wrap items-center gap-6 text-sm text-mutedstone">
-                <span className="inline-flex items-center gap-2 tabular-nums">
-                  <Users className="h-4 w-4 text-brass" strokeWidth={1.6} />
-                  Up to {pluralize(room.maxGuests, 'guest')}
-                </span>
-                <span className="inline-flex items-center gap-2 tabular-nums">
-                  <Clock className="h-4 w-4 text-brass" strokeWidth={1.6} />
-                  Check-in 3:00 PM &middot; Check-out 11:00 AM
-                </span>
-              </div>
+              {/* Horizontal Architectural Specs Ledger */}
+              <dl className="mt-8 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="py-4 sm:pr-6">
+                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                    Capacity
+                  </dt>
+                  <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-ocean tabular-nums">
+                    <Users className="h-4 w-4 text-bronze" strokeWidth={1.5} />
+                    Up to {pluralize(room.maxGuests, 'guest')}
+                  </dd>
+                </div>
+                <div className="py-4 sm:px-6">
+                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                    Nightly Rate
+                  </dt>
+                  <dd className="mt-1 font-serif text-2xl leading-none text-ocean tabular-nums">
+                    {formatCurrencyExact(room.pricePerNight)}
+                  </dd>
+                </div>
+                <div className="py-4 sm:pl-6">
+                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                    Stay Hours
+                  </dt>
+                  <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-ocean tabular-nums">
+                    <Clock className="h-4 w-4 text-bronze" strokeWidth={1.5} />
+                    3:00 PM / 11:00 AM
+                  </dd>
+                </div>
+              </dl>
 
-              <p className="mt-6 text-base leading-[1.85] text-mutedstone">
+              <p className="mt-8 text-base leading-[1.9] text-slateink">
                 {room.description}
               </p>
             </div>
 
             {/* Amenities */}
             <div>
-              <h2 className="font-serif text-2xl text-espresso">Room Amenities</h2>
+              <p className="editorial-eyebrow">Residence Appointments</p>
+              <h2 className="mt-2 font-serif text-3xl text-ocean">Included Amenities</h2>
               {room.amenities.length > 0 ? (
-                <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <ul className="mt-6 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-2 sm:gap-x-8">
                   {room.amenities.map((amenity) => (
                     <li
                       key={amenity}
-                      className="flex items-center gap-3 rounded-sm border border-stoneborder bg-white px-4 py-3 text-sm text-espresso"
+                      className="flex items-center gap-3 py-3.5 text-sm text-ocean"
                     >
-                      <Check className="h-4 w-4 shrink-0 text-brass" strokeWidth={1.75} />
+                      <Check className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.6} />
                       <span>{amenity}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-mutedstone">
-                  Full boutique amenities included with every stay.
+                <p className="mt-3 text-sm text-slateink">
+                  Core coastal amenities included with every stay.
                 </p>
               )}
             </div>
 
             {/* Non-PII Upcoming Reserved Dates */}
-            <div className="rounded-sm border border-stoneborder bg-white p-6 sm:p-7">
+            <div className="border-t border-limestone pt-10">
               <div className="flex items-center gap-2.5">
-                <CalendarX2 className="h-5 w-5 text-brass" strokeWidth={1.6} />
-                <h2 className="font-serif text-2xl text-espresso">Upcoming Reserved Dates</h2>
+                <CalendarX2 className="h-5 w-5 text-terracotta" strokeWidth={1.5} />
+                <h2 className="font-serif text-3xl text-ocean">Upcoming Reserved Dates</h2>
               </div>
-              <p className="mt-2 text-sm text-mutedstone">
-                For guest privacy, only unavailable date windows are displayed. Same-day
-                check-out and check-in is welcome.
+              <p className="mt-2 text-sm text-slateink">
+                Only unavailable date windows are listed here to protect guest privacy.
+                Same-day check-out and check-in is welcome.
               </p>
 
               {room.bookedRanges.length === 0 ? (
-                <p className="mt-5 rounded-sm bg-confirmed-bg/60 px-4 py-3 text-sm text-confirmed-ink">
-                  This room currently has no upcoming reserved dates — wide open availability.
+                <p className="mt-5 border-l-2 border-confirmed-ink bg-confirmed-bg px-4 py-3 text-sm text-confirmed-ink">
+                  No upcoming reserved dates on record for this residence.
                 </p>
               ) : (
                 <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {room.bookedRanges.map((range, idx) => (
                     <li
                       key={`${range.checkInDate}-${range.checkOutDate}-${idx}`}
-                      className="flex items-center justify-between rounded-sm border border-stoneborder bg-alabaster px-4 py-2.5 text-sm text-espresso tabular-nums"
+                      className="flex items-center justify-between border border-limestone bg-chalk px-4 py-3 text-sm text-ocean tabular-nums"
                     >
                       <span>{formatDateRange(range.checkInDate, range.checkOutDate)}</span>
-                      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-mutedstone">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-slateink">
                         Reserved
                       </span>
                     </li>
@@ -204,25 +242,25 @@ export function RoomDetailPage() {
             </div>
           </div>
 
-          {/* Sticky Quick-Book Sidebar */}
-          <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reserve this suite">
-            <div className="rounded-sm border border-stoneborder bg-white p-6 shadow-card sm:p-8">
-              <div className="flex items-baseline justify-between border-b border-stoneborder pb-5">
+          {/* Sticky Reservation Panel */}
+          <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reserve this residence">
+            <div className="border border-limestone bg-chalk p-7 shadow-card sm:p-9">
+              <div className="flex items-baseline justify-between border-b border-limestone pb-5">
                 <div>
-                  <span className="font-serif text-3xl text-espresso tabular-nums">
+                  <span className="font-serif text-4xl text-ocean tabular-nums">
                     {formatCurrencyExact(room.pricePerNight)}
                   </span>
-                  <span className="ml-1.5 text-xs uppercase tracking-[0.14em] text-mutedstone">
+                  <span className="ml-2 text-[10px] uppercase tracking-[0.2em] text-slateink">
                     / night
                   </span>
                 </div>
-                <span className="text-xs text-mutedstone tabular-nums">
+                <span className="text-xs text-slateink tabular-nums">
                   Max {room.maxGuests}
                 </span>
               </div>
 
-              <div className="mt-6 space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="mt-7 space-y-5">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
                     <label htmlFor="detail-check-in" className="editorial-label">
                       Check-In
@@ -239,7 +277,7 @@ export function RoomDetailPage() {
                           setCheckOut(addDaysISO(val, 1));
                         }
                       }}
-                      className="editorial-input tabular-nums"
+                      className="editorial-input-underline tabular-nums"
                     />
                   </div>
                   <div>
@@ -252,7 +290,7 @@ export function RoomDetailPage() {
                       min={checkIn ? addDaysISO(checkIn, 1) : addDaysISO(today, 1)}
                       value={checkOut}
                       onChange={(e) => setCheckOut(e.target.value)}
-                      className="editorial-input tabular-nums"
+                      className="editorial-input-underline tabular-nums"
                     />
                   </div>
                 </div>
@@ -265,7 +303,7 @@ export function RoomDetailPage() {
                     id="detail-guests"
                     value={guests}
                     onChange={(e) => setGuests(Number(e.target.value))}
-                    className="editorial-input tabular-nums"
+                    className="editorial-input-underline tabular-nums"
                   >
                     {Array.from({ length: room.maxGuests }, (_, idx) => idx + 1).map((n) => (
                       <option key={n} value={n}>
@@ -276,19 +314,19 @@ export function RoomDetailPage() {
                 </div>
 
                 {nights > 0 && (
-                  <div className="rounded-sm border border-stoneborder bg-alabaster p-4 text-sm">
-                    <div className="flex items-center justify-between text-mutedstone tabular-nums">
+                  <div className="border-t border-limestone pt-4 text-sm">
+                    <div className="flex items-center justify-between text-slateink tabular-nums">
                       <span>
                         {formatCurrencyExact(room.pricePerNight)} &times;{' '}
                         {pluralize(nights, 'night')}
                       </span>
                       <span>{formatCurrencyExact(estimate)}</span>
                     </div>
-                    <div className="mt-2.5 flex items-baseline justify-between border-t border-stoneborder pt-2.5">
-                      <span className="text-xs font-medium uppercase tracking-[0.14em] text-espresso">
+                    <div className="mt-2.5 flex items-baseline justify-between">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
                         Estimated Total
                       </span>
-                      <span className="font-serif text-2xl text-espresso tabular-nums">
+                      <span className="font-serif text-3xl text-ocean tabular-nums">
                         {formatCurrencyExact(estimate)}
                       </span>
                     </div>
@@ -296,18 +334,20 @@ export function RoomDetailPage() {
                 )}
 
                 {room.isAvailable ? (
-                  <Link to={bookHref} className="btn-primary w-full py-3.5">
-                    Book Now
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
+                  <MagneticButton className="w-full">
+                    <Link to={bookHref} className="btn-primary w-full py-4">
+                      Book Now
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </MagneticButton>
                 ) : (
-                  <button type="button" disabled className="btn-primary w-full py-3.5">
+                  <button type="button" disabled className="btn-primary w-full py-4">
                     Currently Unavailable
                   </button>
                 )}
 
-                <p className="text-center text-xs text-mutedstone">
-                  Final total is confirmed on the server when completing your reservation.
+                <p className="text-center text-xs text-slateink">
+                  Final rate verified on the server upon confirmation.
                 </p>
               </div>
             </div>
