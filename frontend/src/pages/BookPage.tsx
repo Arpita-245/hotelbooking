@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { BookingForm } from '../components/BookingForm';
@@ -15,31 +15,46 @@ export function BookPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const initialRoomId = Number(searchParams.get('roomId') ?? '') || undefined;
   const initialCheckIn = searchParams.get('checkIn') ?? undefined;
   const initialCheckOut = searchParams.get('checkOut') ?? undefined;
   const initialGuests = Number(searchParams.get('guests') ?? '') || undefined;
 
-  const fetchRooms = () => {
+  const fetchRooms = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setError(null);
     api
-      .getRooms()
-      .then((res) => setRooms(res.data))
-      .catch((err) => {
-        setError(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load available residences right now.',
-        );
+      .getRooms({}, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setRooms(res.data);
       })
-      .finally(() => setLoading(false));
-  };
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof ApiClientError
+              ? err.message
+              : 'Unable to load available residences right now.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     fetchRooms();
-  }, []);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [fetchRooms]);
 
   const handleSuccess = (booking: Booking) => {
     navigate(`/confirmation/${encodeURIComponent(booking.referenceCode)}`, {
@@ -53,23 +68,23 @@ export function BookPage() {
   }
 
   return (
-    <div className="py-12 lg:py-16">
+    <div className="subpage-shell">
       <div className="editorial-container">
         <Link
           to="/rooms"
-          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-slateink transition-colors hover:text-ocean"
+          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-slateink transition-colors hover:text-ocean"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           Back to Residences
         </Link>
 
-        <header className="mt-6 max-w-2xl pb-10">
+        <header className="mt-5 max-w-2xl pb-8">
           <p className="editorial-eyebrow">Direct Reservation Studio</p>
-          <h1 className="mt-3 font-serif text-5xl leading-[1.03] text-ocean sm:text-6xl">
+          <h1 className="mt-2.5 font-serif text-4xl leading-[1.04] text-ocean sm:text-5xl lg:text-6xl">
             Complete Your Stay
           </h1>
-          <p className="mt-3.5 text-sm leading-[1.85] text-slateink sm:text-base">
-            Every booking issues a protected reference code and server-verified pricing
+          <p className="mt-3 text-sm leading-[1.8] text-slateink sm:text-base">
+            Every booking issues a private reference code and server-verified pricing
             guarded against overlapping dates.
           </p>
         </header>
