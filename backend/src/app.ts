@@ -2,7 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { allowedOrigins } from './config/env';
+import { allowedOrigins, env } from './config/env';
 import { pingDatabase } from './db/pool';
 import { attachSession } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
@@ -16,7 +16,18 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.set('trust proxy', env.TRUST_PROXY);
+  app.use(
+    helmet({
+      hsts: env.NODE_ENV === 'production' ? undefined : false,
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -29,8 +40,13 @@ export function createApp(): Express {
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Token'],
+      maxAge: 600,
     }),
   );
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(attachSession);
