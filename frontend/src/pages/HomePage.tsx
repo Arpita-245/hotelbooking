@@ -77,12 +77,22 @@ export function HomePage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLElement>(null);
   const heroImageWrapRef = useRef<HTMLDivElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
   const heroTitleWrapRef = useRef<HTMLDivElement>(null);
   const gallerySectionRef = useRef<HTMLElement>(null);
+  const galleryViewportRef = useRef<HTMLDivElement>(null);
   const galleryTrackRef = useRef<HTMLDivElement>(null);
   const galleryProgressRef = useRef<HTMLDivElement>(null);
   const gallerySTRef = useRef<ScrollTrigger | null>(null);
   const mobileCarouselRef = useRef<HTMLDivElement>(null);
+  const [galleryPinned, setGalleryPinned] = useState(false);
+
+  useEffect(() => {
+    const img = heroImgRef.current;
+    if (img) {
+      img.setAttribute('fetchpriority', 'high');
+    }
+  }, [heroStage]);
 
   const loadRooms = () => {
     setLoading(true);
@@ -224,26 +234,44 @@ export function HomePage() {
     return () => ctx.revert();
   }, []);
 
-  // GSAP Desktop Pinned Horizontal Room Gallery
+  // GSAP Desktop Pinned Horizontal Room Gallery (gated on tall desktop viewports)
   useEffect(() => {
     if (rooms.length === 0) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setGalleryPinned(false);
+      gallerySTRef.current = null;
+      return;
+    }
 
     const section = gallerySectionRef.current;
+    const viewport = galleryViewportRef.current;
     const track = galleryTrackRef.current;
     const progress = galleryProgressRef.current;
-    if (!section || !track) return;
+    if (!section || !viewport || !track) return;
 
     const ctx = gsap.context(() => {
       const mm = gsap.matchMedia();
 
-      mm.add('(min-width: 1024px)', () => {
+      mm.add('(min-width: 1024px) and (min-height: 760px)', () => {
         const getScrollDistance = () => {
-          const parentWidth = track.parentElement?.clientWidth ?? window.innerWidth;
-          return Math.max(0, track.scrollWidth - parentWidth);
+          const cs = window.getComputedStyle(viewport);
+          const contentWidth =
+            viewport.clientWidth -
+            parseFloat(cs.paddingLeft || '0') -
+            parseFloat(cs.paddingRight || '0');
+          return Math.max(0, track.scrollWidth - contentWidth);
         };
 
-        if (getScrollDistance() <= 0) return;
+        if (getScrollDistance() <= 0) {
+          setGalleryPinned(false);
+          return () => {
+            gallerySTRef.current = null;
+          };
+        }
+
+        // Reset any native horizontal scroll offset before pinning
+        viewport.scrollLeft = 0;
+        setGalleryPinned(true);
 
         const tween = gsap.to(track, {
           x: () => -getScrollDistance(),
@@ -251,9 +279,9 @@ export function HomePage() {
           scrollTrigger: {
             trigger: section,
             start: 'top top',
-            end: () => `+=${Math.max(500, getScrollDistance() * 1.05)}`,
+            end: () => `+=${Math.max(480, getScrollDistance() * 1.05)}`,
             pin: true,
-            scrub: 0.65,
+            scrub: 0.6,
             invalidateOnRefresh: true,
             anticipatePin: 1,
             onUpdate: (self) => {
@@ -265,25 +293,40 @@ export function HomePage() {
         });
 
         gallerySTRef.current = tween.scrollTrigger ?? null;
+
+        return () => {
+          gallerySTRef.current = null;
+          setGalleryPinned(false);
+        };
       });
     }, section);
 
-    const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 160);
+    const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 240);
 
     return () => {
       window.clearTimeout(refreshTimer);
       gallerySTRef.current = null;
+      setGalleryPinned(false);
       ctx.revert();
     };
   }, [rooms]);
 
   const handleGalleryStep = (direction: -1 | 1) => {
     const st = gallerySTRef.current;
-    if (st && window.innerWidth >= 1024) {
+    if (st && galleryPinned && window.innerWidth >= 1024) {
       const span = st.end - st.start;
       const step = Math.max(span / Math.max(1, rooms.length - 1), 220);
       const target = Math.max(st.start, Math.min(st.end, window.scrollY + direction * step));
       scrollTo(target, false);
+      return;
+    }
+
+    const desktopViewport = galleryViewportRef.current;
+    if (desktopViewport && window.innerWidth >= 1024) {
+      desktopViewport.scrollBy({
+        left: direction * Math.round(desktopViewport.clientWidth * 0.72),
+        behavior: 'smooth',
+      });
       return;
     }
 
@@ -328,13 +371,20 @@ export function HomePage() {
             <picture className="block h-full w-full">
               <source srcSet={heroWebp} type="image/webp" />
               <img
+                ref={heroImgRef}
                 src={heroPng}
-                alt="Aurelia Grand coastal infinity pool overlooking calm horizon waters"
+                alt={
+                  heroStage === 'pool'
+                    ? 'Aurelia Grand coastal infinity pool overlooking calm horizon waters'
+                    : 'Aurelia Grand sunlit travertine lobby with sculptural arches'
+                }
                 loading="eager"
                 decoding="sync"
-                onLoad={() => setHeroLoaded(true)}
+                onLoad={() => {
+                  setHeroLoaded(true);
+                  ScrollTrigger.refresh();
+                }}
                 onError={handleHeroError}
-                {...({ fetchpriority: 'high' } as Record<string, string>)}
                 className={`h-full w-full object-cover object-center transition-opacity duration-700 ${
                   heroLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
@@ -384,7 +434,7 @@ export function HomePage() {
                 Aurelia
               </span>
             </span>
-            <span className="block overflow-hidden pb-2 sm:pl-[6%]">
+            <span className="block overflow-hidden pb-3 sm:pl-[6%]">
               <span className="hero-reveal-line block text-[clamp(2.4rem,6.8vw,5.9rem)] italic font-light leading-[0.94] tracking-[-0.015em] text-sand">
                 Stillness by the Sea
               </span>
@@ -504,7 +554,7 @@ export function HomePage() {
       <section
         id="residences"
         ref={gallerySectionRef}
-        className="overflow-hidden border-b border-limestone bg-chalk py-20 lg:flex lg:min-h-[100svh] lg:flex-col lg:justify-center lg:py-16"
+        className="overflow-hidden border-b border-limestone bg-chalk py-20 lg:flex lg:min-h-[100svh] lg:flex-col lg:justify-center lg:pt-24 lg:pb-12"
       >
         <div className="editorial-container">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -584,16 +634,32 @@ export function HomePage() {
             </div>
           ) : (
             <>
-              {/* Desktop GSAP Horizontal Track */}
-              <div className="hidden overflow-hidden lg:block">
-                <div className="editorial-container">
+              {/* Desktop Track: GSAP pinned on tall viewports, scroll-snap carousel on short/reduced-motion */}
+              <div className="hidden lg:block">
+                <div
+                  ref={galleryViewportRef}
+                  className={`editorial-container ${
+                    galleryPinned
+                      ? 'overflow-hidden'
+                      : 'no-scrollbar overflow-x-auto snap-x snap-mandatory'
+                  }`}
+                >
                   <div
                     ref={galleryTrackRef}
-                    className="flex w-max items-stretch gap-10 pr-16 will-change-transform"
+                    className="flex w-max items-stretch gap-8 pb-2 pr-4 will-change-transform xl:gap-10"
                   >
                     {rooms.map((room, index) => (
-                      <div key={room.id} className="w-[460px] shrink-0 xl:w-[520px]">
-                        <RoomCard room={room} index={index} />
+                      <div
+                        key={room.id}
+                        className={`w-[430px] shrink-0 xl:w-[490px] ${
+                          galleryPinned ? '' : 'snap-start'
+                        }`}
+                      >
+                        <RoomCard
+                          room={room}
+                          index={index}
+                          imageAspectClassName="aspect-[16/9] max-h-[38vh]"
+                        />
                       </div>
                     ))}
                   </div>
@@ -724,7 +790,7 @@ export function HomePage() {
               <h2 className="closing-reveal font-serif text-4xl leading-[1.02] text-porcelain sm:text-6xl lg:text-[66px]">
                 Plan your stay directly with the house.
               </h2>
-              <p className="closing-reveal max-w-xl text-sm leading-[1.85] text-porcelain/78 sm:text-base">
+              <p className="closing-reveal max-w-xl text-sm leading-[1.85] text-porcelain/80 sm:text-base">
                 Inspect live availability, print your official reservation folio, or
                 retrieve an existing stay anytime using your reference code and email.
               </p>
