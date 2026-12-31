@@ -36,14 +36,16 @@ export function BookingsPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const loadMyBookings = useCallback(() => {
+  const loadMyBookings = useCallback((silent = false) => {
     if (!user) return;
     myAbortRef.current?.abort();
     const controller = new AbortController();
     myAbortRef.current = controller;
     const reqId = ++myReqRef.current;
 
-    setMyLoading(true);
+    if (!silent) {
+      setMyLoading(true);
+    }
     setMyError(null);
     api
       .getMyBookings(controller.signal)
@@ -63,7 +65,7 @@ export function BookingsPage() {
         }
       })
       .finally(() => {
-        if (reqId === myReqRef.current) {
+        if (reqId === myReqRef.current && !silent) {
           setMyLoading(false);
         }
       });
@@ -85,8 +87,18 @@ export function BookingsPage() {
   }, [authLoading, user, loadMyBookings]);
 
   useRealtimeEvents({
-    enabled: Boolean(user),
-    onEvent: () => loadMyBookings(),
+    enabled: Boolean(user || foundBooking),
+    onEvent: () => {
+      if (user) loadMyBookings(true);
+      if (foundBooking) {
+        api
+          .getBooking(foundBooking.referenceCode, getBookingToken(foundBooking.referenceCode))
+          .then((res) => setFoundBooking(res.data))
+          .catch(() => {
+            // Preserve current folio if transient refresh fails.
+          });
+      }
+    },
   });
 
   const handleLookup = async (e: FormEvent) => {
