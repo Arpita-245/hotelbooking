@@ -26,7 +26,13 @@ A full-stack hotel reservation and inventory management application built with *
 - ✅ Human-readable booking reference codes (`AGH-YYYY-XXXXXX`) + case-insensitive guest lookup
 - ✅ Role-based authentication (`HttpOnly` JWT cookie + Bearer fallback) & scoped guest `X-Booking-Token` receipts
 - ✅ Admin KPI dashboard (`GET /api/admin/stats`) + room inventory CRUD with safe `ON DELETE RESTRICT` handling
-- ✅ Isolated Vitest + Supertest integration test suite (`20/20` passing against `hotel_booking_test`)
+- ✅ Isolated Vitest + Supertest integration test suite (`23/23` passing against `hotel_booking_test`)
+- ✅ Versioned additive PostgreSQL migrations (`001_initial_schema.sql`, `002_phase7_engineering.sql`) preserving existing data
+- ✅ Full auth lifecycle: `15m` access JWT + rotating `7d` SHA-256 refresh sessions (`refresh_sessions`), revocation, `/profile`, password change, and `logout-all`
+- ✅ Complete booking lifecycle: `confirmed` → `checked_in` → `checked_out` / `cancelled`, transactional modification, and `EXCLUDE USING gist` overlap blocking for both `confirmed` and `checked_in`
+- ✅ Real-time SSE sync (`/api/events` zero-PII public + `/api/admin/events` admin), immutable `audit_logs`, customer directory, formula-safe CSV export, structured JSON logs with `X-Request-Id`
+- ✅ Local interactive OpenAPI 3.0.3 Swagger UI at `http://localhost:4000/api/docs` (`GET /api/docs/openapi.json`)
+- ✅ Single-command local startup: `npm run dev` (root `scripts/dev.mjs`)
 
 ---
 
@@ -143,20 +149,24 @@ cd ..
 psql -d hotel_booking -f database/verify.sql
 ```
 
-### 4. Start Backend & Frontend Dev Servers
-
-In two terminals:
+### 4. Start Backend & Frontend Together (Single Root Command)
 
 ```bash
-# Terminal 1 — API on http://localhost:4000
-cd backend
-npm run dev
-
-# Terminal 2 — UI on http://localhost:5173
-cd frontend
-npm install
+# Starts API (:4000), Web (:5173), and Swagger UI (:4000/api/docs)
 npm run dev
 ```
+
+Or run individually:
+- `npm run install:all` — install backend & frontend dependencies
+- `npm run db:migrate` — apply versioned migrations in `database/migrations/` (preserves existing data)
+- `npm run db:seed` — run idempotent seed data (`database/seed.sql`)
+- `npm run db:setup` — migrations + seed + admin upsert from `backend/.env`
+- `npm run typecheck` — strict TypeScript checks across backend & frontend
+- `npm run build` — production builds (`backend/dist` + `frontend/dist`)
+- `npm run preview` — local preview of `frontend/dist` with `/api` proxy
+- `npm test` — Vitest + Supertest integration suite against `hotel_booking_test`
+
+For local PostgreSQL backup & restore (`pg_dump` / `pg_restore`), see [`database/README.md`](database/README.md).
 
 ### 5. Run Integration Tests & Type/Build Checks
 
@@ -249,7 +259,7 @@ To protect customer PII, `GET /api/bookings` and `/admin` require an authenticat
 2. **Defense-in-depth pricing & validation:** Walk through how Zod blocks bad calendar dates, INT4 overflow, and boolean coercion at the boundary, while the booking transaction reads `rooms.price_per_night` directly from PostgreSQL and snapshots it with integer-cent math—never trusting client totals.
 3. **Practical privacy & authorization:** Describe why public endpoints expose zero PII, why anonymous guests receive a scoped `X-Booking-Token` for receipt/cancel actions, and why account ownership matches `user_id` strictly rather than email strings to stop unverified email takeover.
 4. **Clean relational modeling:** Highlight `ON DELETE RESTRICT` on `rooms` (preserving booking history via soft availability toggles), the stored generated `nights` column, and `updated_at` triggers keeping timestamps consistent.
-5. **Test discipline:** Point to `backend/tests/api.test.ts`—20 real-PostgreSQL integration tests including a 5-way `Promise.all` concurrency race test, back-to-back stays, spoofing checks, RBAC/takeover regression tests, null-byte/query-array/bcrypt/JWT/payload hardening checks, and a safety guard preventing accidental truncation of non-test DBs.
+5. **Test discipline:** Point to `backend/tests/api.test.ts`—23 real-PostgreSQL integration tests covering the 5-way `Promise.all` concurrency race, back-to-back stays, refresh token rotation & revocation, profile/password change, transactional modification, check-in overlap blocking / check-out release, CSV formula neutralization, RBAC/takeover regressions, OpenAPI JSON, and a safety guard preventing accidental truncation of non-test DBs.
 
 ---
 
