@@ -130,7 +130,7 @@ export function SearchBar({
 
         <button
           type="submit"
-          className="inline-flex min-h-[60px] items-center justify-center gap-3 whitespace-nowrap bg-ocean px-8 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:bg-terracotta sm:col-span-2 lg:col-span-1 lg:px-10"
+          className="inline-flex min-h-[60px] items-center justify-center gap-3 whitespace-nowrap bg-ocean px-6 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:bg-terracotta lg:px-10"
         >
           Check Availability
           <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
