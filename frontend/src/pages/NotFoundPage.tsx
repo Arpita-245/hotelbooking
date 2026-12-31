@@ -3,7 +3,7 @@ import { BrandLogo } from '../components/BrandLogo';
 
 export function NotFoundPage() {
   return (
-    <div className="editorial-container flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
+    <div className="editorial-container flex min-h-[38vh] flex-col items-center justify-center py-12 text-center lg:py-16">
       <BrandLogo
         variant="monogram"
         tone="charcoal"
