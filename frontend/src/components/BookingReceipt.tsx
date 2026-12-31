@@ -40,7 +40,7 @@ export function BookingReceipt({
     <article className="print-receipt folio-paper overflow-hidden border border-limestone shadow-editorial">
       {/* Top Ocean Architectural Band */}
       <div className="flex flex-col gap-4 bg-ocean px-5 py-6 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
-        <BrandLogo tone="ivory" sizeClassName="h-[32px] sm:h-[40px]" />
+        <BrandLogo tone="white" sizeClassName="h-[32px] sm:h-[40px]" />
         <div className="flex flex-wrap items-center gap-4 sm:justify-end">
           <div className="sm:text-right">
             <p className="text-[11px] uppercase tracking-[0.18em] text-sand/90">
