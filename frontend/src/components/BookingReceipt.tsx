@@ -40,7 +40,7 @@ export function BookingReceipt({
     <article className="print-receipt folio-paper overflow-hidden border border-limestone shadow-editorial">
       {/* Top Ocean Architectural Band */}
       <div className="flex flex-col gap-5 bg-ocean px-6 py-7 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-9">
-        <BrandLogo inverted />
+        <BrandLogo tone="ivory" sizeClassName="h-[32px] sm:h-[40px]" />
         <div className="flex flex-wrap items-center gap-4 sm:justify-end">
           <div className="sm:text-right">
             <p className="text-[10px] uppercase tracking-[0.22em] text-sand/90">
@@ -58,7 +58,7 @@ export function BookingReceipt({
         <div>
           <p className="editorial-eyebrow">Reference Code</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <h2 className="font-mono text-2xl font-medium tracking-[0.12em] text-ocean tabular-nums sm:text-3xl">
+            <h2 className="font-mono text-2xl font-medium tracking-[0.12em] text-ocean lining-nums tabular-nums sm:text-3xl">
               {booking.referenceCode}
             </h2>
             <button
@@ -178,7 +178,7 @@ export function BookingReceipt({
                 {booking.status === 'cancelled' ? 'Original Stay Total' : 'Total Stay Amount'}
               </span>
               <span
-                className={`font-serif text-4xl tabular-nums ${
+                className={`font-serif text-4xl lining-nums tabular-nums ${
                   booking.status === 'cancelled' ? 'text-slateink line-through' : 'text-ocean'
                 }`}
               >
