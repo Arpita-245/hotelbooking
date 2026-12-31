@@ -278,12 +278,7 @@ export function HomePage() {
 
       mm.add('(min-width: 1024px) and (min-height: 820px)', () => {
         const getScrollDistance = () => {
-          const cs = window.getComputedStyle(viewport);
-          const contentWidth =
-            viewport.clientWidth -
-            parseFloat(cs.paddingLeft || '0') -
-            parseFloat(cs.paddingRight || '0');
-          return Math.max(0, track.scrollWidth - contentWidth);
+          return Math.max(0, track.scrollWidth - viewport.clientWidth);
         };
 
         viewport.scrollLeft = 0;
@@ -353,9 +348,15 @@ export function HomePage() {
     }
 
     const desktopViewport = galleryViewportRef.current;
+    const track = galleryTrackRef.current;
     if (desktopViewport && window.innerWidth >= 1024) {
+      const firstCard = track?.firstElementChild as HTMLElement | null;
+      const gapPx = track ? parseFloat(window.getComputedStyle(track).columnGap || '0') : 24;
+      const stepPx = firstCard
+        ? firstCard.getBoundingClientRect().width + gapPx
+        : desktopViewport.clientWidth / 3;
       desktopViewport.scrollBy({
-        left: direction * Math.round(desktopViewport.clientWidth * 0.72),
+        left: direction * Math.round(stepPx),
         behavior: 'smooth',
       });
       return;
@@ -512,7 +513,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="chapter-01"
-        className="section-space border-b border-limestone bg-porcelain"
+        className="section-space scroll-mt-[70px] border-b border-limestone bg-porcelain lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="grid grid-cols-1 gap-8 md:gap-10 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-10 xl:gap-12">
@@ -590,8 +591,8 @@ export function HomePage() {
       <section
         id="residences"
         ref={gallerySectionRef}
-        className={`section-space overflow-hidden border-b border-limestone bg-chalk ${
-          galleryPinned ? 'lg:pt-20 lg:pb-8' : ''
+        className={`section-space scroll-mt-[70px] overflow-hidden border-b border-limestone bg-chalk lg:scroll-mt-[84px] ${
+          galleryPinned ? 'lg:pt-[108px] lg:pb-10' : ''
         }`}
       >
         <div className="editorial-container">
@@ -676,32 +677,34 @@ export function HomePage() {
           ) : (
             <>
               <div className="hidden lg:block">
-                <div
-                  ref={galleryViewportRef}
-                  className={`editorial-container ${
-                    galleryPinned
-                      ? 'overflow-hidden'
-                      : 'no-scrollbar overflow-x-auto snap-x snap-mandatory'
-                  }`}
-                >
+                <div className="editorial-container">
                   <div
-                    ref={galleryTrackRef}
-                    className="flex w-max items-stretch gap-8 pb-2 pr-4 xl:gap-10"
+                    ref={galleryViewportRef}
+                    className={
+                      galleryPinned
+                        ? 'overflow-hidden'
+                        : 'no-scrollbar overflow-x-auto snap-x snap-mandatory'
+                    }
                   >
-                    {rooms.map((room, index) => (
-                      <div
-                        key={room.id}
-                        className={`w-[420px] shrink-0 xl:w-[480px] ${
-                          galleryPinned ? '' : 'snap-start'
-                        }`}
-                      >
-                        <RoomCard
-                          room={room}
-                          index={index}
-                          imageAspectClassName="aspect-[16/10] max-h-[340px]"
-                        />
-                      </div>
-                    ))}
+                    <div
+                      ref={galleryTrackRef}
+                      className="flex w-full items-stretch pb-2 will-change-transform"
+                      style={{ gap: 'var(--gallery-gap)' }}
+                    >
+                      {rooms.map((room, index) => (
+                        <div
+                          key={room.id}
+                          style={{ flex: '0 0 calc((100% - 2 * var(--gallery-gap)) / 3)' }}
+                          className={`min-w-0 ${galleryPinned ? '' : 'snap-start'}`}
+                        >
+                          <RoomCard
+                            room={room}
+                            index={index}
+                            imageAspectClassName="aspect-[16/10] max-h-[300px]"
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -733,7 +736,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="experiences"
-        className="section-space border-b border-limestone bg-sand/40"
+        className="section-space scroll-mt-[70px] border-b border-limestone bg-sand/40 lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -747,7 +750,7 @@ export function HomePage() {
             <div
               role="tablist"
               aria-label="Sanctuary experiences"
-              className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-limestone pb-1 sm:gap-8"
+              className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-limestone sm:gap-x-8"
             >
               {EXPERIENCES.map((item) => {
                 const isActive = item.id === activeExpId;
@@ -822,7 +825,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="closing-band"
-        className="section-space bg-ocean-deep text-porcelain"
+        className="section-space scroll-mt-[70px] bg-ocean-deep text-porcelain lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[7fr_4fr] lg:items-end lg:gap-10">
