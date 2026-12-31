@@ -233,7 +233,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                     id="filter-min-price"
                     type="number"
                     min="0"
-                    step="10"
+                    step="1"
                     placeholder="0"
                     value={values.minPrice}
                     onChange={(e) => onChange({ minPrice: e.target.value })}
@@ -248,7 +248,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                     id="filter-max-price"
                     type="number"
                     min="0"
-                    step="10"
+                    step="1"
                     placeholder="Any"
                     value={values.maxPrice}
                     onChange={(e) => onChange({ maxPrice: e.target.value })}
