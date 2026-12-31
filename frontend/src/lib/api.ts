@@ -1,21 +1,28 @@
 import type {
   AdminBookingQueryParams,
+  AdminCustomer,
   AdminStats,
   ApiError,
   ApiResponse,
+  AuditLogEntry,
   AuthUser,
   Booking,
+  ChangePasswordPayload,
   CreateBookingPayload,
   LoginPayload,
   LookupBookingPayload,
+  ModifyBookingPayload,
   RegisterPayload,
   Room,
   RoomDetail,
   RoomQueryParams,
+  UpdateProfilePayload,
   UpsertRoomPayload,
 } from '../types/api';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+
+export const API_BASE_URL = BASE_URL;
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -41,6 +48,7 @@ interface RequestOptions {
   body?: unknown;
   bookingToken?: string | null;
   signal?: AbortSignal;
+  skipRefresh?: boolean;
 }
 
 function isApiError(value: unknown): value is ApiError {
@@ -54,8 +62,32 @@ function isApiError(value: unknown): value is ApiError {
   );
 }
 
+let inflightRefresh: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+  inflightRefresh = fetch(`${BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => {
+      inflightRefresh = null;
+    });
+  return inflightRefresh;
+}
+
+function hasSessionHintCookie(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.cookie.split(';').some((part) => part.trim() === 'agh_has_session=1');
+}
+
 async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-  const { method = 'GET', body, bookingToken, signal } = options;
+  const { method = 'GET', body, bookingToken, signal, skipRefresh = false } = options;
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
@@ -85,6 +117,22 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
       'NETWORK_ERROR',
       'Unable to reach the reservation server. Please verify your connection and try again.',
     );
+  }
+
+  // Transparent single-flight refresh on expired 15m access token (never loops or triggers for anonymous guests)
+  if (
+    response.status === 401 &&
+    !skipRefresh &&
+    !bookingToken &&
+    !path.startsWith('/auth/login') &&
+    !path.startsWith('/auth/register') &&
+    !path.startsWith('/auth/refresh') &&
+    hasSessionHintCookie()
+  ) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return apiRequest<T>(path, { ...options, skipRefresh: true });
+    }
   }
 
   let payload: unknown = null;
@@ -172,6 +220,10 @@ export const api = {
       search: params.search?.trim() || undefined,
       email: params.email?.trim() || undefined,
       status: params.status || undefined,
+      sortBy: params.sortBy || undefined,
+      sortDir: params.sortDir || undefined,
+      page: params.page,
+      limit: params.limit,
     });
     return apiRequest<Booking[]>(`/bookings${qs}`, { signal });
   },
@@ -183,6 +235,30 @@ export const api = {
     });
   },
 
+  modifyBooking(
+    idOrRef: string | number,
+    payload: ModifyBookingPayload,
+    bookingToken?: string | null,
+  ) {
+    return apiRequest<Booking>(`/bookings/${encodeURIComponent(String(idOrRef))}`, {
+      method: 'PATCH',
+      body: payload,
+      bookingToken,
+    });
+  },
+
+  checkInBooking(idOrRef: string | number) {
+    return apiRequest<Booking>(`/bookings/${encodeURIComponent(String(idOrRef))}/check-in`, {
+      method: 'PATCH',
+    });
+  },
+
+  checkOutBooking(idOrRef: string | number) {
+    return apiRequest<Booking>(`/bookings/${encodeURIComponent(String(idOrRef))}/check-out`, {
+      method: 'PATCH',
+    });
+  },
+
   cancelBooking(idOrRef: string | number, bookingToken?: string | null) {
     return apiRequest<Booking>(`/bookings/${encodeURIComponent(String(idOrRef))}/cancel`, {
       method: 'PATCH',
@@ -190,26 +266,77 @@ export const api = {
     });
   },
 
-  // Auth
+  // Auth & Profile
   getMe(signal?: AbortSignal) {
     return apiRequest<AuthUser>('/auth/me', { signal });
   },
 
   login(payload: LoginPayload) {
-    return apiRequest<AuthUser>('/auth/login', { method: 'POST', body: payload });
+    return apiRequest<AuthUser>('/auth/login', { method: 'POST', body: payload, skipRefresh: true });
   },
 
   register(payload: RegisterPayload) {
-    return apiRequest<AuthUser>('/auth/register', { method: 'POST', body: payload });
+    return apiRequest<AuthUser>('/auth/register', { method: 'POST', body: payload, skipRefresh: true });
   },
 
   logout() {
-    return apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' });
+    return apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST', skipRefresh: true });
+  },
+
+  logoutAll() {
+    return apiRequest<{ ok: boolean; revokedSessions: number }>('/auth/logout-all', {
+      method: 'POST',
+    });
+  },
+
+  updateProfile(payload: UpdateProfilePayload) {
+    return apiRequest<AuthUser>('/auth/profile', { method: 'PATCH', body: payload });
+  },
+
+  changePassword(payload: ChangePasswordPayload) {
+    return apiRequest<AuthUser>('/auth/change-password', { method: 'POST', body: payload });
   },
 
   // Admin Management
   getAdminStats(signal?: AbortSignal) {
     return apiRequest<AdminStats>('/admin/stats', { signal });
+  },
+
+  getCustomers(params: { search?: string; page?: number; limit?: number } = {}, signal?: AbortSignal) {
+    const qs = buildQuery({
+      search: params.search?.trim() || undefined,
+      page: params.page,
+      limit: params.limit,
+    });
+    return apiRequest<AdminCustomer[]>(`/admin/customers${qs}`, { signal });
+  },
+
+  getAuditLogs(
+    params: {
+      search?: string;
+      action?: string;
+      entityType?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+    signal?: AbortSignal,
+  ) {
+    const qs = buildQuery({
+      search: params.search?.trim() || undefined,
+      action: params.action?.trim() || undefined,
+      entityType: params.entityType || undefined,
+      page: params.page,
+      limit: params.limit,
+    });
+    return apiRequest<AuditLogEntry[]>(`/admin/audit-logs${qs}`, { signal });
+  },
+
+  getBookingsExportUrl(params: { search?: string; status?: string } = {}): string {
+    const qs = buildQuery({
+      search: params.search?.trim() || undefined,
+      status: params.status || undefined,
+    });
+    return `${BASE_URL}/admin/bookings/export${qs}`;
   },
 
   createRoom(payload: UpsertRoomPayload) {
