@@ -9,7 +9,7 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
   const isConfirmed = status === 'confirmed';
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] ${
         isConfirmed
           ? 'bg-confirmed-bg text-confirmed-ink border border-confirmed-ink/15'
           : 'bg-cancelled-bg text-cancelled-ink border border-cancelled-ink/15'
@@ -29,7 +29,7 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
 export function AvailabilityBadge({ isAvailable }: { isAvailable: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] ${
         isAvailable
           ? 'bg-confirmed-bg text-confirmed-ink border border-confirmed-ink/15'
           : 'bg-sand text-slateink border border-limestone'
