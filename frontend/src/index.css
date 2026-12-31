@@ -4,69 +4,80 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
-    background-color: #faf8f5;
-    color: #1c1917;
+    background-color: #f7f6f2;
+    color: #2b2623;
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis:not(.lenis-autoToggle).lenis-stopped {
+    overflow: clip;
+  }
+
+  .lenis [data-lenis-prevent],
+  .lenis [data-lenis-prevent-wheel],
+  .lenis [data-lenis-prevent-touch] {
+    overscroll-behavior: contain;
   }
 
   body {
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    overflow-x: hidden;
+    overflow-x: clip;
+    background-color: #f7f6f2;
+    color: #2b2623;
   }
 
   h1,
   h2,
   h3,
   h4 {
-    font-family: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
+    font-family: 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', serif;
+    font-weight: 400;
   }
 
   :focus-visible {
-    outline: 2px solid #a8834a;
-    outline-offset: 2px;
-  }
-
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid #a8834a;
+    outline: 2px solid #a3573b;
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .editorial-container {
-    @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
+    @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 xl:px-16;
   }
 
   .editorial-eyebrow {
-    @apply text-[11px] font-medium uppercase tracking-[0.22em] text-brass-text;
+    @apply text-[11px] font-medium uppercase tracking-[0.22em] text-terracotta-text;
   }
 
   .editorial-input {
-    @apply w-full rounded-sm border border-stoneborder bg-white px-3.5 py-2.5 text-sm text-espresso placeholder:text-stone-500 transition-colors duration-200 hover:border-stone-400 focus:border-brass focus:outline-none focus:ring-1 focus:ring-brass;
+    @apply w-full rounded-none border border-limestone bg-chalk px-3.5 py-2.5 text-sm text-ocean placeholder:text-slateink/70 transition-colors duration-200 hover:border-bronze focus:border-ocean focus:outline-none focus:ring-1 focus:ring-ocean;
+  }
+
+  .editorial-input-underline {
+    @apply w-full rounded-none border-0 border-b border-limestone bg-transparent px-0 py-2.5 text-sm text-ocean placeholder:text-slateink/65 transition-colors duration-200 hover:border-bronze focus:border-ocean focus:outline-none focus:ring-0;
   }
 
   .editorial-label {
-    @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone;
+    @apply mb-1.5 block text-[10px] font-medium uppercase tracking-[0.18em] text-slateink;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-sm bg-espresso px-6 py-3 text-xs font-medium uppercase tracking-[0.16em] text-alabaster transition-all duration-200 hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-none bg-ocean px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-porcelain transition-colors duration-300 hover:bg-terracotta disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-espresso/25 bg-transparent px-6 py-3 text-xs font-medium uppercase tracking-[0.16em] text-espresso transition-all duration-200 hover:border-espresso hover:bg-espresso/5 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-none border border-ocean/30 bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors duration-300 hover:border-ocean hover:bg-ocean hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-brass/70 bg-brass-soft/60 px-6 py-3 text-xs font-medium uppercase tracking-[0.16em] text-brass-text transition-all duration-200 hover:border-brass hover:bg-brass-soft disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-none border border-terracotta/60 bg-terracotta-soft/70 px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-terracotta-text transition-colors duration-300 hover:border-terracotta hover:bg-terracotta hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-sm bg-cancelled-ink px-5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-white transition-all duration-200 hover:bg-rose-900 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-none bg-cancelled-ink px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-white transition-colors duration-200 hover:bg-[#641A26] disabled:cursor-not-allowed disabled:opacity-50;
   }
 }
 
@@ -74,11 +85,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle architectural folio paper texture */
+.folio-paper {
+  background-color: #fdfcf9;
+  background-image: radial-gradient(rgba(14, 36, 51, 0.025) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
@@ -90,13 +113,13 @@
 
 @media print {
   @page {
-    margin: 14mm;
+    margin: 12mm;
   }
 
   html,
   body {
     background: #ffffff !important;
-    color: #1c1917 !important;
+    color: #0e2433 !important;
   }
 
   .no-print {
@@ -109,10 +132,10 @@
 
   .print-receipt {
     box-shadow: none !important;
-    border: 1px solid #d6d3d1 !important;
+    border: 1px solid #d4cfc5 !important;
     border-radius: 0 !important;
-    padding: 24px !important;
     background: #ffffff !important;
+    background-image: none !important;
     break-inside: avoid;
   }
 }
