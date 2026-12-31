@@ -79,6 +79,10 @@ export function HomePage() {
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/40 to-espresso/50"
         />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-espresso/75 via-espresso/30 to-transparent"
+        />
 
         <div className="editorial-container relative z-10">
           <div className="max-w-2xl animate-fade-in">
