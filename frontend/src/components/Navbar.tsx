@@ -46,7 +46,8 @@ export function Navbar() {
   const headerBgRef = useRef<HTMLDivElement>(null);
   const heroHairlineRef = useRef<HTMLDivElement>(null);
   const capsuleBgRef = useRef<HTMLDivElement>(null);
-  const logoRef = useRef<HTMLSpanElement>(null);
+  const logoWhiteRef = useRef<HTMLImageElement>(null);
+  const logoDarkRef = useRef<HTMLImageElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -58,7 +59,8 @@ export function Navbar() {
     const headerBg = headerBgRef.current;
     const heroHairline = heroHairlineRef.current;
     const capsuleBg = capsuleBgRef.current;
-    const logoEl = logoRef.current;
+    const logoWhite = logoWhiteRef.current;
+    const logoDark = logoDarkRef.current;
     const progressEl = progressRef.current;
 
     const setScrolledGuarded = (next: boolean) => {
@@ -133,11 +135,17 @@ export function Navbar() {
         );
       }
 
-      if (logoEl) {
+      if (logoWhite && logoDark) {
         tl.fromTo(
-          logoEl,
-          { color: isHome ? '#FFFFFF' : '#1C1917' },
-          { color: '#1C1917' },
+          logoWhite,
+          { opacity: isHome ? 1 : 0 },
+          { opacity: 0 },
+          0,
+        );
+        tl.fromTo(
+          logoDark,
+          { opacity: isHome ? 0 : 1 },
+          { opacity: 1 },
           0,
         );
       }
@@ -268,11 +276,11 @@ export function Navbar() {
 
       {/* Full-width flush sticky header (70px mobile / 84px desktop, zero outer margin/radius) */}
       <header className="no-print fixed inset-x-0 top-0 z-40 h-[70px] w-full lg:h-[84px]">
-        {/* Animated solid warm ivory background layer (revealed smoothly on scroll) */}
+        {/* Animated solid warm ivory background layer (prevents content showing through) */}
         <div
           ref={headerBgRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 border-b border-limestone bg-porcelain/95 shadow-[0_8px_28px_-18px_rgba(14,36,51,0.16)] backdrop-blur-md"
+          className="pointer-events-none absolute inset-0 border-b border-limestone bg-porcelain shadow-[0_8px_28px_-18px_rgba(14,36,51,0.16)]"
           style={{ opacity: isHome ? 0 : 1 }}
         />
 
@@ -294,9 +302,10 @@ export function Navbar() {
               className="inline-flex shrink-0 items-center whitespace-nowrap bg-transparent"
             >
               <BrandLogo
-                ref={logoRef}
-                tone={inverted ? 'white' : 'charcoal'}
-                managedColor
+                tone={inverted ? 'white' : 'dark'}
+                whiteLayerRef={logoWhiteRef}
+                darkLayerRef={logoDarkRef}
+                managedCrossfade
                 animateEntrance={isHome}
                 sizeClassName="h-[26px] min-[360px]:h-[30px] sm:h-[32px] lg:h-[42px]"
               />
@@ -511,7 +520,7 @@ export function Navbar() {
               className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col border-l border-limestone bg-porcelain p-6 shadow-floating"
             >
               <div className="flex items-center justify-between border-b border-limestone pb-5">
-                <BrandLogo variant="monogram" tone="charcoal" sizeClassName="h-[34px]" />
+                <BrandLogo variant="monogram" tone="dark" sizeClassName="h-[34px]" />
                 <button
                   ref={drawerCloseBtnRef}
                   type="button"
