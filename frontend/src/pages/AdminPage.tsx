@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   BedDouble,
   CalendarCheck2,
@@ -40,7 +41,6 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
   const [stats, setStats] = useState<AdminStats | null>(null);
 
-  // Bookings state
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingsError, setBookingsError] = useState<string | null>(null);
@@ -50,16 +50,13 @@ export function AdminPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('');
 
-  // Rooms state
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
   const [roomsError, setRoomsError] = useState<string | null>(null);
 
-  // Action feedback
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // Modals
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
@@ -84,7 +81,7 @@ export function AdminPage() {
       const res = await api.getAdminStats();
       setStats(res.data);
     } catch {
-      // Non-fatal; individual tabs surface primary errors
+      // Non-fatal; tabs surface primary errors
     }
   }, [isAdmin]);
 
@@ -169,9 +166,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const res = await api.cancelBooking(cancelTarget.id);
-      setBookings((prev) =>
-        prev.map((b) => (b.id === res.data.id ? res.data : b)),
-      );
+      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
       flashSuccess(`Booking ${res.data.referenceCode} has been cancelled.`);
       setCancelTarget(null);
       void loadStats();
@@ -254,25 +249,25 @@ export function AdminPage() {
   };
 
   if (authLoading) {
-    return <PageLoader label="Verifying administrator session…" />;
+    return <PageLoader label="Verifying administrator session" />;
   }
 
   if (!user) {
     return (
       <div className="editorial-container py-16 lg:py-24">
-        <div className="mx-auto max-w-lg rounded-sm border border-stoneborder bg-white p-8 text-center shadow-card sm:p-10">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-brass/50 bg-alabaster text-brass-text">
-            <Lock className="h-5 w-5" strokeWidth={1.6} />
+        <div className="mx-auto max-w-lg border border-limestone bg-chalk p-9 text-center shadow-card sm:p-11">
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-bronze/70 bg-porcelain text-ocean">
+            <Lock className="h-5 w-5" strokeWidth={1.5} />
           </div>
           <p className="editorial-eyebrow">Protected Console</p>
-          <h1 className="mt-2 font-serif text-3xl text-espresso">Staff Sign In Required</h1>
-          <p className="mt-3 text-sm leading-relaxed text-mutedstone">
-            Viewing all hotel bookings and managing room inventory requires an authorized
-            administrator account.
+          <h1 className="mt-2 font-serif text-4xl text-ocean">Staff Sign In Required</h1>
+          <p className="mt-3 text-sm leading-relaxed text-slateink">
+            Accessing the property booking ledger and room inventory requires authorized
+            administrator credentials.
           </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link to="/login?next=/admin" className="btn-primary">
-              Sign In to Management
+              Sign In to Console
             </Link>
             <Link to="/bookings" className="btn-secondary">
               Guest Lookup
@@ -286,22 +281,22 @@ export function AdminPage() {
   if (user.role !== 'admin') {
     return (
       <div className="editorial-container py-16 lg:py-24">
-        <div className="mx-auto max-w-lg rounded-sm border border-stoneborder bg-white p-8 text-center shadow-card sm:p-10">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-cancelled-ink">
-            <ShieldAlert className="h-5 w-5" strokeWidth={1.6} />
+        <div className="mx-auto max-w-lg border border-limestone bg-chalk p-9 text-center shadow-card sm:p-11">
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-cancelled-ink/30 bg-cancelled-bg text-cancelled-ink">
+            <ShieldAlert className="h-5 w-5" strokeWidth={1.5} />
           </div>
           <p className="editorial-eyebrow">Access Restricted</p>
-          <h1 className="mt-2 font-serif text-3xl text-espresso">Administrator Only</h1>
-          <p className="mt-3 text-sm leading-relaxed text-mutedstone">
-            You are signed in as <strong>{user.email}</strong> (guest role). Only authorized
-            Aurelia Grand staff may view the full bookings ledger or edit room inventory.
+          <h1 className="mt-2 font-serif text-4xl text-ocean">Administrator Only</h1>
+          <p className="mt-3 text-sm leading-relaxed text-slateink">
+            Signed in as <strong>{user.email}</strong> (guest role). Only authorized
+            Aurelia Grand staff may view the full bookings ledger or edit inventory.
           </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link to="/bookings" className="btn-primary">
               View My Reservations
             </Link>
             <Link to="/rooms" className="btn-secondary">
-              Browse Rooms
+              Browse Residences
             </Link>
           </div>
         </div>
@@ -310,16 +305,16 @@ export function AdminPage() {
   }
 
   return (
-    <div className="py-10 lg:py-14">
+    <div className="py-12 lg:py-16">
       <div className="editorial-container space-y-10">
-        {/* Header */}
-        <header className="flex flex-col gap-5 border-b border-stoneborder pb-7 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-5 border-b border-limestone pb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="editorial-eyebrow">Staff Administration &middot; {user.fullName}</p>
-            <h1 className="mt-2 font-serif text-4xl text-espresso">Management Console</h1>
-            <p className="mt-2 text-sm text-mutedstone">
-              Review all guest reservations, monitor confirmed revenue, and curate room
-              inventory.
+            <p className="editorial-eyebrow">Operations Ledger &middot; {user.fullName}</p>
+            <h1 className="mt-2 font-serif text-5xl leading-[1.03] text-ocean">
+              Management Console
+            </h1>
+            <p className="mt-2 text-sm text-slateink">
+              Monitor guest reservations, confirmed revenue, and residence availability.
             </p>
           </div>
 
@@ -334,55 +329,56 @@ export function AdminPage() {
             className="btn-primary self-start sm:self-auto"
           >
             <Plus className="h-4 w-4" />
-            Add New Room
+            Add Residence
           </button>
         </header>
 
-        {/* Feedback Banners */}
         {actionSuccess && (
           <div
             role="status"
-            className="rounded-sm border border-emerald-200 bg-confirmed-bg px-5 py-3.5 text-sm font-medium text-confirmed-ink"
+            className="border border-confirmed-ink/25 bg-confirmed-bg px-5 py-3.5 text-sm font-medium text-confirmed-ink"
           >
             {actionSuccess}
           </div>
         )}
         {actionError && (
-          <ErrorBanner
-            title="Action could not be completed"
-            message={actionError}
-          />
+          <ErrorBanner title="Action could not be completed" message={actionError} />
         )}
 
-        {/* KPI Summary Row */}
-        <section aria-label="Property metrics" className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        {/* Restrained Architectural KPI Strip */}
+        <section
+          aria-label="Property metrics"
+          className="grid grid-cols-2 divide-x divide-y divide-limestone border border-limestone bg-chalk md:grid-cols-3 md:divide-y-0 lg:grid-cols-5"
+        >
           {[
-            { label: 'Total Rooms', value: stats ? String(stats.totalRooms) : '—' },
-            { label: 'Available', value: stats ? String(stats.availableRooms) : '—' },
-            { label: 'Confirmed Bookings', value: stats ? String(stats.confirmedBookings) : '—' },
-            { label: 'Cancelled', value: stats ? String(stats.cancelledBookings) : '—' },
+            { label: 'Total Rooms', value: stats ? String(stats.totalRooms) : '-' },
+            { label: 'Available', value: stats ? String(stats.availableRooms) : '-' },
+            { label: 'Confirmed', value: stats ? String(stats.confirmedBookings) : '-' },
+            { label: 'Cancelled', value: stats ? String(stats.cancelledBookings) : '-' },
             {
               label: 'Confirmed Revenue',
-              value: stats ? formatCurrency(stats.totalRevenue) : '—',
-              accent: true,
+              value: stats ? formatCurrency(stats.totalRevenue) : '-',
+              ocean: true,
             },
           ].map((metric) => (
             <div
               key={metric.label}
-              className={`rounded-sm border p-5 ${
-                metric.accent
-                  ? 'col-span-2 border-brass/50 bg-espresso text-alabaster md:col-span-1'
-                  : 'border-stoneborder bg-white text-espresso'
+              className={`p-6 ${
+                metric.ocean
+                  ? 'col-span-2 bg-ocean text-porcelain md:col-span-1'
+                  : 'text-ocean'
               }`}
             >
               <p
-                className={`text-[11px] font-medium uppercase tracking-[0.14em] ${
-                  metric.accent ? 'text-[#E6CFA6]' : 'text-mutedstone'
+                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${
+                  metric.ocean ? 'text-sand' : 'text-slateink'
                 }`}
               >
                 {metric.label}
               </p>
-              <p className="mt-2 font-serif text-3xl tabular-nums">{metric.value}</p>
+              <p className="mt-2 font-serif text-4xl leading-none tabular-nums">
+                {metric.value}
+              </p>
             </div>
           ))}
         </section>
@@ -391,21 +387,25 @@ export function AdminPage() {
         <div
           role="tablist"
           aria-label="Management sections"
-          className="flex items-center gap-2 border-b border-stoneborder"
+          className="flex items-center gap-6 border-b border-limestone"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'bookings'}
             onClick={() => setActiveTab('bookings')}
-            className={`relative inline-flex items-center gap-2 px-5 py-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
-              activeTab === 'bookings' ? 'text-espresso' : 'text-mutedstone hover:text-espresso'
+            className={`relative inline-flex items-center gap-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
+              activeTab === 'bookings' ? 'text-ocean' : 'text-slateink hover:text-ocean'
             }`}
           >
-            <CalendarCheck2 className="h-4 w-4 text-brass" />
+            <CalendarCheck2 className="h-4 w-4 text-terracotta" strokeWidth={1.6} />
             Bookings ({bookings.length})
             {activeTab === 'bookings' && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brass" />
+              <motion.span
+                layoutId="admin-tab"
+                transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                className="absolute inset-x-0 -bottom-px h-[2px] bg-ocean"
+              />
             )}
           </button>
 
@@ -414,34 +414,38 @@ export function AdminPage() {
             role="tab"
             aria-selected={activeTab === 'rooms'}
             onClick={() => setActiveTab('rooms')}
-            className={`relative inline-flex items-center gap-2 px-5 py-3 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
-              activeTab === 'rooms' ? 'text-espresso' : 'text-mutedstone hover:text-espresso'
+            className={`relative inline-flex items-center gap-2 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
+              activeTab === 'rooms' ? 'text-ocean' : 'text-slateink hover:text-ocean'
             }`}
           >
-            <BedDouble className="h-4 w-4 text-brass" />
+            <BedDouble className="h-4 w-4 text-terracotta" strokeWidth={1.6} />
             Rooms Inventory ({rooms.length})
             {activeTab === 'rooms' && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brass" />
+              <motion.span
+                layoutId="admin-tab"
+                transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                className="absolute inset-x-0 -bottom-px h-[2px] bg-ocean"
+              />
             )}
           </button>
         </div>
 
-        {/* Tab Panel: Bookings */}
+        {/* Bookings Panel */}
         {activeTab === 'bookings' && (
           <section className="space-y-5" role="tabpanel" aria-label="All bookings">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="relative w-full max-w-md">
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500"
+                  className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
                 />
                 <input
                   type="search"
                   aria-label="Search bookings by guest, email, reference, or room"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search reference, guest, email, or room…"
-                  className="editorial-input pl-9"
+                  placeholder="Search reference, guest, email, or room..."
+                  className="editorial-input-underline pl-6"
                 />
               </div>
 
@@ -453,7 +457,7 @@ export function AdminPage() {
                   id="admin-status-filter"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as BookingStatus | '')}
-                  className="editorial-input w-auto min-w-[160px]"
+                  className="editorial-input-underline w-auto min-w-[160px]"
                 >
                   <option value="">All Statuses</option>
                   <option value="confirmed">Confirmed</option>
@@ -473,9 +477,9 @@ export function AdminPage() {
             ) : bookings.length === 0 ? (
               <EmptyState
                 title="No bookings match your filters"
-                description="Try clearing the search query or selecting a different booking status."
+                description="Clear the search term or select another booking status."
                 action={
-                  (searchTerm || statusFilter) ? (
+                  searchTerm || statusFilter ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -491,14 +495,13 @@ export function AdminPage() {
               />
             ) : (
               <>
-                {/* Desktop & Tablet Table */}
-                <div className="hidden overflow-x-auto rounded-sm border border-stoneborder bg-white md:block">
+                <div className="hidden overflow-x-auto border border-limestone bg-chalk md:block">
                   <table className="w-full min-w-[940px] border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-stoneborder bg-alabaster text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+                      <tr className="border-b border-limestone bg-porcelain text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                         <th className="px-4 py-3.5">ID / Reference</th>
                         <th className="px-4 py-3.5">Guest</th>
-                        <th className="px-4 py-3.5">Room Details</th>
+                        <th className="px-4 py-3.5">Residence</th>
                         <th className="px-4 py-3.5">Check-In / Out</th>
                         <th className="px-4 py-3.5 text-center">Guests</th>
                         <th className="px-4 py-3.5 text-center">Nights</th>
@@ -507,30 +510,30 @@ export function AdminPage() {
                         <th className="px-4 py-3.5 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stoneborder">
+                    <tbody className="divide-y divide-limestone">
                       {bookings.map((b) => (
-                        <tr key={b.id} className="transition-colors hover:bg-alabaster/60">
+                        <tr key={b.id} className="transition-colors hover:bg-porcelain/70">
                           <td className="px-4 py-4 align-top">
-                            <p className="font-mono text-xs font-medium text-espresso tabular-nums">
+                            <p className="font-mono text-xs font-medium text-ocean tabular-nums">
                               {b.referenceCode}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-mutedstone tabular-nums">
+                            <p className="mt-0.5 text-[11px] text-slateink tabular-nums">
                               ID #{b.id}
                             </p>
                           </td>
                           <td className="px-4 py-4 align-top">
-                            <p className="font-medium text-espresso">{b.customerName}</p>
-                            <p className="mt-0.5 text-xs text-mutedstone">{b.customerEmail}</p>
+                            <p className="font-medium text-ocean">{b.customerName}</p>
+                            <p className="mt-0.5 text-xs text-slateink">{b.customerEmail}</p>
                           </td>
                           <td className="px-4 py-4 align-top">
-                            <p className="font-medium text-espresso">{b.roomName}</p>
-                            <p className="mt-0.5 text-xs text-mutedstone">{b.roomType}</p>
+                            <p className="font-medium text-ocean">{b.roomName}</p>
+                            <p className="mt-0.5 text-xs text-slateink">{b.roomType}</p>
                           </td>
                           <td className="px-4 py-4 align-top text-xs tabular-nums">
-                            <p className="font-medium text-espresso">
+                            <p className="font-medium text-ocean">
                               {formatShortDate(b.checkInDate)}
                             </p>
-                            <p className="mt-0.5 text-mutedstone">
+                            <p className="mt-0.5 text-slateink">
                               to {formatShortDate(b.checkOutDate)}
                             </p>
                           </td>
@@ -540,26 +543,26 @@ export function AdminPage() {
                           <td className="px-4 py-4 text-center align-top tabular-nums">
                             {b.nights}
                           </td>
-                          <td className="px-4 py-4 text-right align-top font-medium text-espresso tabular-nums">
+                          <td className="px-4 py-4 text-right align-top font-medium text-ocean tabular-nums">
                             {formatCurrencyExact(b.totalAmount)}
                           </td>
                           <td className="px-4 py-4 align-top">
                             <StatusBadge status={b.status} />
                           </td>
                           <td className="px-4 py-4 text-right align-top">
-                            <div className="inline-flex items-center gap-2">
+                            <div className="inline-flex items-center gap-2.5">
                               <Link
                                 to={`/confirmation/${encodeURIComponent(b.referenceCode)}`}
                                 state={{ booking: b }}
-                                className="text-xs font-medium text-brass-text underline underline-offset-4 hover:text-espresso"
+                                className="text-xs font-medium text-terracotta-text underline underline-offset-4 hover:text-ocean"
                               >
-                                View
+                                Folio
                               </Link>
                               {b.status === 'confirmed' && (
                                 <button
                                   type="button"
                                   onClick={() => setCancelTarget(b)}
-                                  className="inline-flex items-center gap-1 rounded-sm border border-rose-200 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-cancelled-ink transition-colors hover:bg-cancelled-bg"
+                                  className="inline-flex items-center gap-1 border border-cancelled-ink/30 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-cancelled-ink transition-colors hover:bg-cancelled-bg"
                                 >
                                   <XCircle className="h-3 w-3" />
                                   Cancel
@@ -573,59 +576,58 @@ export function AdminPage() {
                   </table>
                 </div>
 
-                {/* Mobile Cards */}
                 <div className="space-y-4 md:hidden">
                   {bookings.map((b) => (
                     <article
                       key={b.id}
-                      className="space-y-3 rounded-sm border border-stoneborder bg-white p-5"
+                      className="space-y-3 border border-limestone bg-chalk p-5"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-mono text-xs font-medium text-espresso tabular-nums">
+                          <p className="font-mono text-xs font-medium text-ocean tabular-nums">
                             {b.referenceCode}
                           </p>
-                          <p className="text-[11px] text-mutedstone tabular-nums">ID #{b.id}</p>
+                          <p className="text-[11px] text-slateink tabular-nums">ID #{b.id}</p>
                         </div>
                         <StatusBadge status={b.status} />
                       </div>
                       <div>
-                        <p className="font-serif text-lg text-espresso">{b.roomName}</p>
-                        <p className="text-xs text-mutedstone">{b.roomType}</p>
+                        <p className="font-serif text-2xl text-ocean">{b.roomName}</p>
+                        <p className="text-xs text-slateink">{b.roomType}</p>
                       </div>
-                      <dl className="grid grid-cols-2 gap-3 border-t border-stoneborder pt-3 text-xs">
+                      <dl className="grid grid-cols-2 gap-3 border-t border-limestone pt-3 text-xs">
                         <div>
-                          <dt className="text-mutedstone">Guest</dt>
-                          <dd className="font-medium text-espresso">{b.customerName}</dd>
-                          <dd className="break-all text-mutedstone">{b.customerEmail}</dd>
+                          <dt className="text-slateink">Guest</dt>
+                          <dd className="font-medium text-ocean">{b.customerName}</dd>
+                          <dd className="break-all text-slateink">{b.customerEmail}</dd>
                         </div>
                         <div>
-                          <dt className="text-mutedstone">Dates</dt>
-                          <dd className="font-medium text-espresso tabular-nums">
+                          <dt className="text-slateink">Dates</dt>
+                          <dd className="font-medium text-ocean tabular-nums">
                             {formatDateRange(b.checkInDate, b.checkOutDate)}
                           </dd>
-                          <dd className="text-mutedstone tabular-nums">
+                          <dd className="text-slateink tabular-nums">
                             {pluralize(b.nights, 'night')} &middot; {pluralize(b.guests, 'guest')}
                           </dd>
                         </div>
                       </dl>
-                      <div className="flex items-center justify-between border-t border-stoneborder pt-3">
-                        <span className="font-serif text-xl text-espresso tabular-nums">
+                      <div className="flex items-center justify-between border-t border-limestone pt-3">
+                        <span className="font-serif text-2xl text-ocean tabular-nums">
                           {formatCurrencyExact(b.totalAmount)}
                         </span>
                         <div className="flex items-center gap-2">
                           <Link
                             to={`/confirmation/${encodeURIComponent(b.referenceCode)}`}
                             state={{ booking: b }}
-                            className="btn-secondary px-3 py-1.5 text-[11px]"
+                            className="btn-secondary px-3 py-1.5 text-[10px]"
                           >
-                            View
+                            Folio
                           </Link>
                           {b.status === 'confirmed' && (
                             <button
                               type="button"
                               onClick={() => setCancelTarget(b)}
-                              className="rounded-sm border border-rose-200 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-cancelled-ink"
+                              className="border border-cancelled-ink/30 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-cancelled-ink"
                             >
                               Cancel
                             </button>
@@ -640,7 +642,7 @@ export function AdminPage() {
           </section>
         )}
 
-        {/* Tab Panel: Rooms Inventory */}
+        {/* Rooms Panel */}
         {activeTab === 'rooms' && (
           <section className="space-y-5" role="tabpanel" aria-label="Rooms inventory">
             {roomsLoading ? (
@@ -654,7 +656,7 @@ export function AdminPage() {
             ) : rooms.length === 0 ? (
               <EmptyState
                 title="No rooms configured"
-                description="Add your first accommodation to begin accepting guest reservations."
+                description="Add your first residence to begin accepting guest reservations."
                 action={
                   <button
                     type="button"
@@ -665,24 +667,23 @@ export function AdminPage() {
                     className="btn-primary"
                   >
                     <Plus className="h-4 w-4" />
-                    Add New Room
+                    Add Residence
                   </button>
                 }
               />
             ) : (
-              <div className="divide-y divide-stoneborder rounded-sm border border-stoneborder bg-white">
+              <div className="divide-y divide-limestone border border-limestone bg-chalk">
                 {rooms.map((room) => (
                   <article
                     key={room.id}
                     className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                      <div className="w-full shrink-0 sm:w-36">
+                      <div className="w-full shrink-0 sm:w-40">
                         <RoomImage
                           src={room.imageUrl}
                           alt={room.name}
                           aspectClassName="aspect-[16/10]"
-                          className="rounded-sm"
                         />
                       </div>
                       <div className="space-y-1">
@@ -690,8 +691,8 @@ export function AdminPage() {
                           <span className="editorial-eyebrow">{room.roomType}</span>
                           <AvailabilityBadge isAvailable={room.isAvailable} />
                         </div>
-                        <h3 className="font-serif text-xl text-espresso">{room.name}</h3>
-                        <p className="text-sm text-mutedstone tabular-nums">
+                        <h3 className="font-serif text-2xl text-ocean">{room.name}</h3>
+                        <p className="text-sm text-slateink tabular-nums">
                           {formatCurrencyExact(room.pricePerNight)} / night &middot; Up to{' '}
                           {pluralize(room.maxGuests, 'guest')} &middot; ID #{room.id}
                         </p>
@@ -702,12 +703,12 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void handleToggleAvailability(room)}
-                        className="inline-flex items-center gap-1.5 rounded-sm border border-stoneborder bg-alabaster px-3 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-brass"
+                        className="inline-flex items-center gap-1.5 border border-limestone bg-porcelain px-3 py-2 text-[10px] font-medium uppercase tracking-[0.14em] text-ocean transition-colors hover:border-ocean"
                       >
                         {room.isAvailable ? (
                           <ToggleRight className="h-4 w-4 text-confirmed-ink" />
                         ) : (
-                          <ToggleLeft className="h-4 w-4 text-stone-500" />
+                          <ToggleLeft className="h-4 w-4 text-slateink" />
                         )}
                         {room.isAvailable ? 'Pause' : 'Enable'}
                       </button>
@@ -719,7 +720,7 @@ export function AdminPage() {
                           setRoomSaveError(null);
                           setRoomModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-sm border border-stoneborder px-3 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-espresso transition-colors hover:border-espresso"
+                        className="inline-flex items-center gap-1.5 border border-limestone px-3 py-2 text-[10px] font-medium uppercase tracking-[0.14em] text-ocean transition-colors hover:border-ocean"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         Edit
@@ -729,7 +730,7 @@ export function AdminPage() {
                         type="button"
                         onClick={() => setDeleteTarget(room)}
                         aria-label={`Delete ${room.name}`}
-                        className="inline-flex items-center gap-1.5 rounded-sm border border-rose-200 px-3 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-cancelled-ink transition-colors hover:bg-cancelled-bg"
+                        className="inline-flex items-center gap-1.5 border border-cancelled-ink/30 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.14em] text-cancelled-ink transition-colors hover:bg-cancelled-bg"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete
@@ -742,7 +743,6 @@ export function AdminPage() {
           </section>
         )}
 
-        {/* Modals */}
         <ConfirmModal
           open={Boolean(cancelTarget)}
           title="Cancel guest reservation?"
@@ -763,7 +763,7 @@ export function AdminPage() {
           title="Delete room from inventory?"
           description={
             deleteTarget
-              ? `Permanently delete "${deleteTarget.name}"? Rooms referenced by existing bookings cannot be deleted — toggle availability off instead.`
+              ? `Permanently delete "${deleteTarget.name}"? Rooms referenced by existing bookings cannot be deleted. Pause availability instead.`
               : ''
           }
           confirmLabel="Delete Room"
