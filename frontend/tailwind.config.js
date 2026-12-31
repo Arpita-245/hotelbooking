@@ -29,17 +29,6 @@ export default {
           ink: '#7F2331',
           bg: '#F5E6E8',
         },
-        // Semantic aliases mapping legacy utility names to the new coastal palette
-        alabaster: '#F7F6F2',
-        espresso: '#0E2433',
-        stoneborder: '#E3DFD5',
-        mutedstone: '#58514A',
-        brass: {
-          DEFAULT: '#9C8566',
-          link: '#A3573B',
-          text: '#86432B',
-          soft: '#F4EBE6',
-        },
       },
       fontFamily: {
         serif: ['"Cormorant Garamond"', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
