@@ -45,6 +45,10 @@ export interface BookingRow {
   total_amount: string | number;
   status: BookingStatus;
   special_requests: string | null;
+  checked_in_at: Date | string | null;
+  checked_out_at: Date | string | null;
+  cancelled_at: Date | string | null;
+  modified_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -54,7 +58,9 @@ export interface UserRow {
   full_name: string;
   email: string;
   password_hash: string;
+  phone: string | null;
   role: UserRole;
+  password_changed_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -65,6 +71,11 @@ function toNumber(value: string | number): number {
 
 function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+function toNullableIsoString(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return toIsoString(value);
 }
 
 function toDateString(value: Date | string): string {
@@ -118,6 +129,10 @@ export function mapBookingRow(row: BookingRow): Booking {
     totalAmount: toNumber(row.total_amount),
     status: row.status,
     specialRequests: row.special_requests ?? null,
+    checkedInAt: toNullableIsoString(row.checked_in_at),
+    checkedOutAt: toNullableIsoString(row.checked_out_at),
+    cancelledAt: toNullableIsoString(row.cancelled_at),
+    modifiedAt: toNullableIsoString(row.modified_at),
     createdAt: toIsoString(row.created_at),
     updatedAt: toIsoString(row.updated_at),
   };
@@ -128,6 +143,7 @@ export function mapUserRow(row: UserRow): AuthUser {
     id: Number(row.id),
     fullName: row.full_name,
     email: row.email,
+    phone: row.phone ?? null,
     role: row.role,
   };
 }
