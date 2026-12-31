@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Printer, XCircle } from 'lucide-react';
 import { formatDateRange, formatDisplayDate, formatTimestamp } from '../lib/dates';
 import { formatCurrencyExact, pluralize } from '../lib/format';
@@ -25,12 +25,27 @@ export function BookingReceipt({
   cancelling = false,
 }: BookingReceiptProps) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(booking.referenceCode);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2200);
     } catch {
       // Clipboard unavailable in restricted browser context
     }
@@ -64,17 +79,19 @@ export function BookingReceipt({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              aria-label="Copy reservation reference code"
-              className="no-print inline-flex items-center gap-1.5 border border-limestone bg-porcelain px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
+              aria-label={
+                copied ? 'Reservation reference code copied' : 'Copy reservation reference code'
+              }
+              className="no-print inline-flex items-center gap-1.5 border border-bronze/70 bg-porcelain px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-confirmed-ink" />
+                  <Check className="h-3.5 w-3.5 text-confirmed-ink" aria-hidden="true" />
                   Copied
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   Copy
                 </>
               )}
