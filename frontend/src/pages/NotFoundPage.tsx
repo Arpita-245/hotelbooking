@@ -1,8 +1,16 @@
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../components/BrandLogo';
 
 export function NotFoundPage() {
   return (
     <div className="editorial-container flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
+      <BrandLogo
+        variant="monogram"
+        tone="charcoal"
+        animateEntrance
+        sizeClassName="h-[46px]"
+        className="mb-6"
+      />
       <p className="editorial-eyebrow">404 / Page Not Found</p>
       <h1 className="mt-3 font-serif text-5xl text-ocean sm:text-6xl">
         This wing is quiet.
