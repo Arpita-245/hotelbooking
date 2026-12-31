@@ -18,7 +18,7 @@ export function Footer() {
           </div>
 
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-sand/90">
               Directory
             </h3>
             <ul className="mt-5 space-y-3 text-sm text-porcelain/80">
@@ -51,32 +51,32 @@ export function Footer() {
           </div>
 
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-sand/90">
               Concierge Desk
             </h3>
             <ul className="mt-5 space-y-3.5 text-sm text-porcelain/80">
               <li className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
                 <span>Harbor Pavilion, Coastal Promenade</span>
               </li>
               <li className="flex items-center gap-3">
-                <Phone className="h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
+                <Phone className="h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
                 <span className="tabular-nums">+41 22 555 0194</span>
               </li>
               <li className="flex items-center gap-3">
-                <Mail className="h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
+                <Mail className="h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
                 <span>concierge@aureliagrand.com</span>
               </li>
             </ul>
           </div>
 
           <div className="lg:col-span-2">
-            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-sand/90">
               Arrival Hours
             </h3>
             <ul className="mt-5 space-y-3 text-sm text-porcelain/80">
               <li className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.18em] text-porcelain/60">
                     Check-in
