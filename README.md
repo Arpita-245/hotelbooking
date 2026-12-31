@@ -78,11 +78,11 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 CONSTRAINT bookings_no_overlap EXCLUDE USING gist (
     room_id WITH =,
     daterange(check_in_date, check_out_date, '[)') WITH &&
-) WHERE (status = 'confirmed')
+) WHERE (status IN ('confirmed', 'checked_in'))
 ```
 
 - **Half-open range `[)`:** Includes check-in date and excludes check-out date, so one guest checking out on May 12 and another checking in on May 12 do **not** conflict.
-- **Partial index predicate `WHERE (status = 'confirmed')`:** Cancelling a booking immediately frees those dates for rebooking without deleting historical records.
+- **Partial index predicate `WHERE (status IN ('confirmed', 'checked_in'))`:** Both upcoming confirmed reservations and currently occupied check-ins block overlaps. Cancelling or checking out immediately frees those dates for rebooking without deleting historical records.
 - **Why PostgreSQL instead of check-then-insert or SQLite?**
   - Application-level *"SELECT existing → if none, INSERT"* has a classic TOCTOU race condition under concurrent traffic: two requests can both see zero overlaps and both insert.
   - PostgreSQL evaluates GiST exclusion constraints atomically at commit time, guaranteeing **exactly one** winner even under simultaneous load. The second insert raises SQLSTATE `23P01`, which the API maps cleanly to `409 BOOKING_CONFLICT`.
@@ -197,7 +197,9 @@ All responses use camelCase JSON envelopes:
 
 | Method & Path | Query / Body | Response |
 |---|---|---|
-| `GET /api/health` | — | `200 { data: { status: "ok", database: "connected" } }` |
+| `GET /api/health` | — | `200 { data: { status: "ok", database: "connected" } }` · `503` if disconnected |
+| `GET /api/docs/` & `/api/docs/openapi.json` | — | Swagger UI HTML & OpenAPI `3.0.3` specification |
+| `GET /api/events` | — | Public SSE stream (`connected`, `availability.changed`, `rooms.changed`; zero PII) |
 | `GET /api/rooms` | `?roomType=&minPrice=&maxPrice=&guests=&search=&checkIn=&checkOut=&includeUnavailable=` *(unavailable rooms only if `admin`)* | `200 { data: Room[], meta: { count } }` |
 | `GET /api/rooms/:id` | numeric `:id` | `200 { data: RoomDetail }` *(non-PII `bookedRanges` only)* · `400` · `404` |
 | `POST /api/bookings` | `{ roomId, customerName, customerEmail, checkInDate, checkOutDate, guests, specialRequests? }` | `201 { data: Booking, meta: { bookingToken } }` · `400` · `404` · `409` |
@@ -207,20 +209,31 @@ All responses use camelCase JSON envelopes:
 
 | Method & Path | Body / Access | Response |
 |---|---|---|
-| `POST /api/auth/register` | `{ fullName, email, password }` *(always creates `role: "guest"`, bcrypt cost 12)* | `201 { data: AuthUser, meta: { token } }` · `409 EMAIL_EXISTS` |
+| `POST /api/auth/register` | `{ fullName, email, password, phone? }` *(always creates `role: "guest"`, bcrypt cost 12)* | `201 { data: AuthUser, meta: { token } }` · `409 EMAIL_EXISTS` |
 | `POST /api/auth/login` | `{ email, password }` *(rate-limited)* | `200 { data: AuthUser, meta: { token } }` · `401` |
-| `POST /api/auth/logout` | — | `200 { data: { ok: true } }` *(clears `agh_session` cookie)* |
+| `POST /api/auth/refresh` | `agh_refresh` cookie or optional `{ refreshToken }` *(atomic single-use rotation)* | `200 { data: AuthUser, meta: { token } }` · `401` |
+| `POST /api/auth/logout` | — | `200 { data: { ok: true } }` *(revokes session & clears cookies)* |
+| `POST /api/auth/logout-all` | Authenticated user | `200 { data: { ok: true, revokedSessions } }` · `401` |
 | `GET /api/auth/me` | Authenticated user | `200 { data: AuthUser }` · `401` |
+| `PATCH /api/auth/profile` | Authenticated user (`{ fullName?, phone? }`) | `200 { data: AuthUser }` · `400` · `401` |
+| `POST /api/auth/change-password` | Authenticated user (`{ currentPassword, newPassword }`, transactional revocation) | `200 { data: AuthUser, meta: { token } }` · `401 INVALID_CREDENTIALS` |
 
 ### Protected Booking & Management Endpoints
 
 | Method & Path | Required Access | Response |
 |---|---|---|
 | `GET /api/bookings/mine` | Authenticated user (`user_id = me.id` only) | `200 { data: Booking[], meta: { count } }` · `401` |
-| `GET /api/bookings` | **Admin only** (`?search=&email=&status=`) | `200 { data: Booking[], meta: { count } }` · `401` · `403` |
+| `GET /api/bookings` | **Admin only** (`?search=&email=&status=&sortBy=&sortDir=&page=&limit=`) | `200 { data: Booking[], meta: { count, total, page, limit, totalPages } }` · `401` · `403` |
 | `GET /api/bookings/:idOrRef` | `admin` OR owner (`user_id`) OR matching `X-Booking-Token` | `200 { data: Booking }` · `401` · `403` · `404` |
+| `PATCH /api/bookings/:idOrRef` | `admin` OR owner (`user_id`) OR matching `X-Booking-Token` | `200 { data: Booking }` · `400` · `401` · `403` · `404` · `409` |
+| `PATCH /api/bookings/:idOrRef/check-in` | **Admin only** (`confirmed → checked_in`) | `200 { data: Booking }` · `401` · `403` · `404` · `409 INVALID_STATUS_TRANSITION` |
+| `PATCH /api/bookings/:idOrRef/check-out` | **Admin only** (`checked_in → checked_out`) | `200 { data: Booking }` · `401` · `403` · `404` · `409 INVALID_STATUS_TRANSITION` |
 | `PATCH /api/bookings/:idOrRef/cancel` | `admin` OR owner (`user_id`) OR matching `X-Booking-Token` | `200 { data: Booking }` · `401` · `403` · `404` · `409 ALREADY_CANCELLED` |
 | `GET /api/admin/stats` | **Admin only** | `200 { data: AdminStats }` · `401` · `403` |
+| `GET /api/admin/customers` | **Admin only** (`?search=&page=&limit=`) | `200 { data: AdminCustomer[], meta }` · `401` · `403` |
+| `GET /api/admin/audit-logs` | **Admin only** (`?action=&entityType=&search=&page=&limit=`) | `200 { data: AuditLogEntry[], meta }` · `401` · `403` |
+| `GET /api/admin/bookings/export` | **Admin only** (`?search=&email=&status=&sortBy=&sortDir=`) | `200 text/csv` (`X-Export-Row-Count`, `X-Export-Truncated`) · `401` · `403` |
+| `GET /api/admin/events` | **Admin only** | Admin SSE stream (`bookings.changed`, `stats.changed`, `rooms.changed`, `audit.changed`) |
 | `POST /api/rooms` | **Admin only** | `201 { data: Room }` · `400` · `401` · `403` |
 | `PATCH /api/rooms/:id` | **Admin only** | `200 { data: Room }` · `400` · `401` · `403` · `404` |
 | `DELETE /api/rooms/:id` | **Admin only** | `200 { data: { deleted: true, id } }` · `401` · `403` · `404` · `409 ROOM_HAS_BOOKINGS` |
