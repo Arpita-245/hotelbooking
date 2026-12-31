@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 interface MagneticButtonProps {
   children: ReactNode;
@@ -7,8 +8,8 @@ interface MagneticButtonProps {
 }
 
 /**
- * Subtle pointer-follow magnetic wrapper for desktop primary CTAs.
- * Automatically inert on coarse-pointer (touch) devices and reduced motion.
+ * Pointer-follow magnetic wrapper driven by requestAnimationFrame + direct DOM transform.
+ * Zero React re-renders per mousemove; inert on touch devices and reduced motion.
  */
 export function MagneticButton({
   children,
@@ -16,13 +17,34 @@ export function MagneticButton({
   strength = 0.22,
 }: MagneticButtonProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const rafRef = useRef<number | null>(null);
+  const prefersReduced = usePrefersReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const applyOffset = (x: number, y: number, settling: boolean) => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.transition = settling
+        ? 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'transform 0.14s ease-out';
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      rafRef.current = null;
+    });
+  };
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      window.matchMedia('(pointer: coarse)').matches
-    ) {
+    if (prefersReduced || window.matchMedia('(pointer: coarse)').matches) {
       return;
     }
     const el = ref.current;
@@ -30,14 +52,13 @@ export function MagneticButton({
     const rect = el.getBoundingClientRect();
     const relX = e.clientX - (rect.left + rect.width / 2);
     const relY = e.clientY - (rect.top + rect.height / 2);
-    setOffset({
-      x: Math.max(-7, Math.min(7, relX * strength)),
-      y: Math.max(-5, Math.min(5, relY * strength)),
-    });
+    const x = Math.max(-7, Math.min(7, relX * strength));
+    const y = Math.max(-5, Math.min(5, relY * strength));
+    applyOffset(x, y, false);
   };
 
   const handleLeave = () => {
-    setOffset({ x: 0, y: 0 });
+    applyOffset(0, 0, true);
   };
 
   return (
@@ -45,13 +66,6 @@ export function MagneticButton({
       ref={ref}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
-      style={{
-        transform: `translate3d(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px, 0)`,
-        transition:
-          offset.x === 0 && offset.y === 0
-            ? 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'transform 0.14s ease-out',
-      }}
       className={`inline-flex ${className}`}
     >
       {children}
