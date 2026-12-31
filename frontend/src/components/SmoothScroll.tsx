@@ -11,12 +11,16 @@ import { useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface ScrollContextValue {
   scrollTo: (target: number | string | HTMLElement, immediate?: boolean) => void;
+  pause: () => void;
+  resume: () => void;
   notifyRouteExitComplete: () => void;
+  registerHashReady: () => void;
 }
 
 const ScrollContext = createContext<ScrollContextValue>({
@@ -28,7 +32,10 @@ const ScrollContext = createContext<ScrollContextValue>({
       el?.scrollIntoView({ behavior: immediate ? 'auto' : 'smooth' });
     }
   },
+  pause: () => {},
+  resume: () => {},
   notifyRouteExitComplete: () => {},
+  registerHashReady: () => {},
 });
 
 export function useSmoothScroll() {
@@ -37,15 +44,40 @@ export function useSmoothScroll() {
 
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const { pathname, hash } = useLocation();
+  const prefersReduced = usePrefersReducedMotion();
+
   const lenisRef = useRef<Lenis | null>(null);
+  const pauseCountRef = useRef(0);
   const hashRef = useRef(hash);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearScheduled = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
 
   useEffect(() => {
     hashRef.current = hash;
   }, [hash]);
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  }, []);
+
+  useEffect(() => {
     if (prefersReduced) {
       lenisRef.current = null;
       return;
@@ -57,6 +89,10 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       wheelMultiplier: 1,
     });
     lenisRef.current = lenis;
+
+    if (pauseCountRef.current > 0) {
+      lenis.stop();
+    }
 
     const handleLenisScroll = () => {
       ScrollTrigger.update();
@@ -71,10 +107,68 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
 
     return () => {
       gsap.ticker.remove(onTick);
+      gsap.ticker.lagSmoothing(500, 33);
       lenis.off('scroll', handleLenisScroll);
       lenis.destroy();
       lenisRef.current = null;
     };
+  }, [prefersReduced]);
+
+  // Refresh ScrollTrigger once fonts finish loading
+  useEffect(() => {
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) ScrollTrigger.refresh();
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounced ResizeObserver on <main> (guards against thrashing during GSAP pinning)
+  useEffect(() => {
+    const main = document.getElementById('main-content');
+    if (!main || typeof ResizeObserver === 'undefined') return;
+
+    let lastWidth = main.clientWidth;
+    let lastHeight = main.clientHeight;
+    let debounceId: number | null = null;
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.round(entry.contentRect.width);
+      const h = Math.round(entry.contentRect.height);
+      if (Math.abs(w - lastWidth) < 2 && Math.abs(h - lastHeight) < 24) return;
+      lastWidth = w;
+      lastHeight = h;
+
+      if (debounceId !== null) window.clearTimeout(debounceId);
+      debounceId = window.setTimeout(() => {
+        ScrollTrigger.refresh();
+        debounceId = null;
+      }, 220);
+    });
+
+    ro.observe(main);
+    return () => {
+      if (debounceId !== null) window.clearTimeout(debounceId);
+      ro.disconnect();
+    };
+  }, [pathname]);
+
+  useEffect(() => clearScheduled, [clearScheduled]);
+
+  const pause = useCallback(() => {
+    pauseCountRef.current += 1;
+    lenisRef.current?.stop();
+  }, []);
+
+  const resume = useCallback(() => {
+    pauseCountRef.current = Math.max(0, pauseCountRef.current - 1);
+    if (pauseCountRef.current === 0) {
+      lenisRef.current?.start();
+    }
   }, []);
 
   const scrollTo = useCallback((target: number | string | HTMLElement, immediate = false) => {
@@ -94,34 +188,40 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Invoked by AnimatePresence onExitComplete so exiting routes never snap mid-fade.
+  const registerHashReady = useCallback(() => {
+    if (!hashRef.current) return;
+    scheduleTimeout(() => {
+      scrollTo(hashRef.current, false);
+      ScrollTrigger.refresh();
+    }, 100);
+  }, [scheduleTimeout, scrollTo]);
+
   const notifyRouteExitComplete = useCallback(() => {
     if (hashRef.current) {
-      window.setTimeout(() => {
-        scrollTo(hashRef.current, false);
+      scheduleTimeout(() => {
         ScrollTrigger.refresh();
-      }, 120);
+        scrollTo(hashRef.current, false);
+      }, 140);
       return;
     }
     scrollTo(0, true);
-    window.setTimeout(() => {
+    scheduleTimeout(() => {
       ScrollTrigger.refresh();
     }, 120);
-  }, [scrollTo]);
+  }, [scheduleTimeout, scrollTo]);
 
-  // Handle initial page load with a hash or same-pathname hash changes
+  // Same-pathname hash changes or direct initial hash entry
   useEffect(() => {
     if (!hash) return;
-    const timer = window.setTimeout(() => {
-      scrollTo(hash, false);
+    scheduleTimeout(() => {
       ScrollTrigger.refresh();
+      scrollTo(hash, false);
     }, 200);
-    return () => window.clearTimeout(timer);
-  }, [pathname, hash, scrollTo]);
+  }, [pathname, hash, scheduleTimeout, scrollTo]);
 
   const value = useMemo(
-    () => ({ scrollTo, notifyRouteExitComplete }),
-    [scrollTo, notifyRouteExitComplete],
+    () => ({ scrollTo, pause, resume, notifyRouteExitComplete, registerHashReady }),
+    [scrollTo, pause, resume, notifyRouteExitComplete, registerHashReady],
   );
 
   return <ScrollContext.Provider value={value}>{children}</ScrollContext.Provider>;
