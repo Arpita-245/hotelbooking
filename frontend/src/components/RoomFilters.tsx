@@ -79,8 +79,8 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
       <div className="flex flex-wrap items-center justify-between gap-4 py-4">
         <div
           className="no-scrollbar flex items-center gap-6 overflow-x-auto pb-1 sm:gap-8 sm:pb-0"
-          role="tablist"
-          aria-label="Room category"
+          role="group"
+          aria-label="Filter by room category"
         >
           {categories.map((cat) => {
             const active = values.roomType === cat.value;
@@ -88,8 +88,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
               <button
                 key={cat.label}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => onChange({ roomType: cat.value })}
                 className={`relative shrink-0 py-2 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors ${
                   active ? 'text-ocean' : 'text-slateink hover:text-ocean'
