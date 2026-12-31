@@ -1,11 +1,46 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
+import { logger } from '../utils/logger';
 import { HttpError } from '../utils/httpError';
 import { formatZodError } from './validate';
 
 interface PostgresErrorLike {
   code?: string;
   constraint?: string;
+}
+
+const TRANSIENT_DB_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ETIMEDOUT',
+  '57P01',
+  '57P02',
+  '57P03',
+  '08001',
+  '08003',
+  '08006',
+  '08P01',
+  '55P03',
+]);
+
+function sendError(
+  res: Response,
+  statusCode: number,
+  code: string,
+  message: string,
+  details?: Record<string, string[]>,
+): void {
+  const requestId = res.getHeader('X-Request-Id');
+  res.status(statusCode).json({
+    error: {
+      code,
+      message,
+      ...(details ? { details } : {}),
+      ...(requestId ? { requestId: String(requestId) } : {}),
+    },
+  });
 }
 
 export function getPgErrorCode(error: unknown): string | undefined {
@@ -26,25 +61,12 @@ export function getPgErrorConstraint(error: unknown): string | undefined {
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
-    res.status(err.statusCode).json({
-      error: {
-        code: err.code,
-        message: err.message,
-        ...(err.details ? { details: err.details } : {}),
-        ...(res.getHeader('X-Request-Id') ? { requestId: String(res.getHeader('X-Request-Id')) } : {}),
-      },
-    });
+    sendError(res, err.statusCode, err.code, err.message, err.details);
     return;
   }
 
   if (err instanceof ZodError) {
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid request input.',
-        details: formatZodError(err),
-      },
-    });
+    sendError(res, 400, 'VALIDATION_ERROR', 'Invalid request input.', formatZodError(err));
     return;
   }
 
@@ -54,12 +76,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     (('type' in err && (err as { type?: unknown }).type === 'entity.too.large') ||
       ('status' in err && (err as { status?: unknown }).status === 413))
   ) {
-    res.status(413).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Request payload is too large.',
-      },
-    });
+    sendError(res, 413, 'VALIDATION_ERROR', 'Request payload is too large.');
     return;
   }
 
@@ -70,93 +87,98 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     'status' in err &&
     (err as { status?: unknown }).status === 400
   ) {
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Malformed JSON request body.',
-      },
-    });
+    sendError(res, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.');
+    return;
+  }
+
+  if (
+    err instanceof URIError &&
+    typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    (err as { status?: unknown }).status === 400
+  ) {
+    sendError(res, 400, 'VALIDATION_ERROR', 'Malformed URL encoding.');
     return;
   }
 
   const pgCode = getPgErrorCode(err);
   const pgConstraint = getPgErrorConstraint(err);
+  const errMessage = err instanceof Error ? err.message : '';
 
   if (pgCode === '23P01') {
-    res.status(409).json({
-      error: {
-        code: 'BOOKING_CONFLICT',
-        message: 'The selected room is already booked for those dates.',
-      },
-    });
+    sendError(res, 409, 'BOOKING_CONFLICT', 'The selected room is already booked for those dates.');
+    return;
+  }
+
+  if (pgCode === '40P01' || pgCode === '40001') {
+    sendError(
+      res,
+      409,
+      'BOOKING_CONFLICT',
+      'A concurrent database update conflicted. Please retry.',
+    );
     return;
   }
 
   if (pgCode === '23505') {
     if (pgConstraint === 'idx_users_email_lower') {
-      res.status(409).json({
-        error: {
-          code: 'EMAIL_EXISTS',
-          message: 'An account with this email address already exists.',
-        },
-      });
+      sendError(res, 409, 'EMAIL_EXISTS', 'An account with this email address already exists.');
       return;
     }
-    res.status(409).json({
-      error: {
-        code: 'BOOKING_CONFLICT',
-        message: 'A conflicting record already exists.',
-      },
-    });
+    sendError(res, 409, 'BOOKING_CONFLICT', 'A conflicting record already exists.');
     return;
   }
 
   if (pgCode === '23503') {
     if (pgConstraint === 'bookings_room_id_fkey') {
-      res.status(409).json({
-        error: {
-          code: 'ROOM_HAS_BOOKINGS',
-          message: 'Cannot delete a room that has existing bookings. Mark it unavailable instead.',
-        },
-      });
+      sendError(
+        res,
+        409,
+        'ROOM_HAS_BOOKINGS',
+        'Cannot delete a room that has existing bookings. Mark it unavailable instead.',
+      );
       return;
     }
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Referenced record does not exist.',
-      },
-    });
+    sendError(res, 400, 'VALIDATION_ERROR', 'Referenced record does not exist.');
     return;
   }
 
-  if (pgCode === '57014') {
-    res.status(504).json({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Database request timed out. Please try again.',
-      },
-    });
+  if (pgCode === '57014' || /Query read timeout/i.test(errMessage)) {
+    sendError(res, 504, 'GATEWAY_TIMEOUT', 'Database request timed out. Please try again.');
+    return;
+  }
+
+  if (
+    (pgCode && TRANSIENT_DB_CODES.has(pgCode)) ||
+    /timeout exceeded when trying to connect/i.test(errMessage)
+  ) {
+    res.setHeader('Retry-After', '5');
+    sendError(
+      res,
+      503,
+      'SERVICE_UNAVAILABLE',
+      'Database is temporarily unavailable. Please try again shortly.',
+    );
     return;
   }
 
   if (pgCode === '22P02' || pgCode === '22003' || pgCode === '22021' || pgCode === '23514') {
-    res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid identifier or value violates data constraints.',
-      },
-    });
+    sendError(
+      res,
+      400,
+      'VALIDATION_ERROR',
+      'Invalid identifier or value violates data constraints.',
+    );
     return;
   }
 
   // Log minimal safe context without dumping request payloads, cookies, or secrets.
-  console.error('Unhandled API error:', err instanceof Error ? err.message : 'Unknown error');
-
-  res.status(500).json({
-    error: {
-      code: 'INTERNAL_ERROR',
-      message: 'An unexpected server error occurred.',
-    },
+  const requestId = res.getHeader('X-Request-Id');
+  logger.error('Unhandled API error', {
+    ...(requestId ? { requestId: String(requestId) } : {}),
+    message: err instanceof Error ? err.message : 'Unknown error',
   });
+
+  sendError(res, 500, 'INTERNAL_ERROR', 'An unexpected server error occurred.');
 };
