@@ -32,7 +32,7 @@ export function ErrorBanner({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex shrink-0 items-center gap-1.5 self-start border border-cancelled-ink/30 bg-chalk px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-cancelled-ink transition-colors hover:bg-cancelled-ink hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 self-start border border-cancelled-ink/30 bg-chalk px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.14em] text-cancelled-ink transition-colors hover:bg-cancelled-ink hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {retryLabel}
