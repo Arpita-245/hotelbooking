@@ -8,6 +8,7 @@ import { MagneticButton } from '../components/MagneticButton';
 import { RoomImage } from '../components/RoomImage';
 import { AvailabilityBadge } from '../components/StatusBadge';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
 import { addDaysISO, diffNights, formatDateRange, isValidISODate, todayISO } from '../lib/dates';
 import { calculateStayTotal, formatCurrencyExact, pluralize } from '../lib/format';
@@ -39,6 +40,11 @@ export function RoomDetailPage() {
       : '',
   );
   const [guests, setGuests] = useState(initialGuests);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useRealtimeEvents({
+    onEvent: () => setReloadKey((k) => k + 1),
+  });
 
   useEffect(() => {
     if (!Number.isInteger(numericId) || numericId <= 0) {
@@ -70,7 +76,7 @@ export function RoomDetailPage() {
       });
 
     return () => controller.abort();
-  }, [numericId]);
+  }, [numericId, reloadKey]);
 
   useEffect(() => {
     if (!room || !heroWrapRef.current || prefersReduced) return;
