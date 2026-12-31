@@ -5,9 +5,7 @@
 :root {
   --space-section: clamp(2.25rem, 1.35rem + 2.5vw, 4.5rem);        /* 36px@320 -> 52px@768 -> 72px@1440 */
   --space-section-seam: clamp(1.125rem, 0.7rem + 1.25vw, 2.25rem);  /* stacked top+bot = 36 / 52 / 72px */
-  --space-section-sm: clamp(1.75rem, 1.15rem + 1.8vw, 3.5rem);      /* 28 / 42 / 56px */
   --space-gutter: clamp(1.25rem, 0.75rem + 1.7vw, 3rem);            /* 20 / 36 / 48px */
-  --space-content-gap: clamp(1.5rem, 0.9rem + 1.5vw, 2.75rem);      /* 24 / 36 / 44px */
   --gallery-gap: 1.5rem;                                            /* 24px at lg */
 }
 
@@ -63,6 +61,11 @@
     outline: 2px solid #a3573b;
     outline-offset: 2px;
   }
+
+  .bg-ocean :focus-visible,
+  .bg-ocean-deep :focus-visible {
+    outline-color: #f7f6f2;
+  }
 }
 
 @layer components {
@@ -77,18 +80,6 @@
     padding-block: var(--space-section);
   }
 
-  .section-pt {
-    padding-top: var(--space-section);
-  }
-
-  .section-pb {
-    padding-bottom: var(--space-section);
-  }
-
-  .section-seam {
-    padding-block: var(--space-section-seam);
-  }
-
   .subpage-shell {
     padding-top: clamp(1.5rem, 1rem + 1.4vw, 2.75rem);
     padding-bottom: var(--space-section);
@@ -99,11 +90,11 @@
   }
 
   .editorial-input {
-    @apply w-full min-w-0 rounded-none border border-limestone bg-chalk px-3.5 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-bronze focus:border-ocean focus:outline-none focus:ring-1 focus:ring-ocean;
+    @apply w-full min-w-0 rounded-none border border-bronze bg-chalk px-3.5 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-ocean focus:border-ocean focus-visible:outline focus-visible:outline-2 focus-visible:outline-terracotta focus-visible:outline-offset-2;
   }
 
   .editorial-input-underline {
-    @apply w-full min-w-0 rounded-none border-0 border-b border-limestone bg-transparent px-0 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-bronze focus:border-ocean focus:outline-none focus:ring-0;
+    @apply w-full min-w-0 rounded-none border-0 border-b border-bronze bg-transparent px-0 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-ocean focus:border-ocean focus-visible:outline focus-visible:outline-2 focus-visible:outline-terracotta focus-visible:outline-offset-2;
   }
 
   .editorial-label {
@@ -115,7 +106,7 @@
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-none border border-ocean/30 bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors duration-300 hover:border-ocean hover:bg-ocean hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-none border border-ocean/50 bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors duration-300 hover:border-ocean hover:bg-ocean hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-accent {
@@ -152,6 +143,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   *,
   *::before,
   *::after {
@@ -174,10 +169,6 @@
 
   .no-print {
     display: none !important;
-  }
-
-  .print-only {
-    display: block !important;
   }
 
   .print-receipt {
