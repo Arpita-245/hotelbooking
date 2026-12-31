@@ -1,66 +1,105 @@
+import { forwardRef, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+
+export type BrandLogoTone = 'white' | 'charcoal' | 'ivory';
+export type BrandLogoVariant = 'full' | 'monogram';
+
 interface BrandLogoProps {
-  inverted?: boolean;
+  /** 'white' for dark hero, 'charcoal' for light surfaces/sticky header, 'ivory' for dark footer/folio */
+  tone?: BrandLogoTone;
+  /** 'full' uses the primary wordmark logo; 'monogram' uses the compact AG emblem */
+  variant?: BrandLogoVariant;
+  /** Slight height step-down when header is in compact scrolled capsule state */
   compact?: boolean;
+  /** Disable GSAP mount entrance (e.g. inside mobile drawer or repeated lists) */
+  animateEntrance?: boolean;
+  /** Optional explicit Tailwind sizing classes overriding defaults */
+  sizeClassName?: string;
+  className?: string;
 }
 
-export function BrandLogo({ inverted = false, compact = false }: BrandLogoProps) {
-  return (
-    <span className="inline-flex items-center gap-3 select-none">
-      <svg
-        width="34"
-        height="34"
-        viewBox="0 0 36 36"
-        fill="none"
-        aria-hidden="true"
-        className={`shrink-0 transition-colors duration-300 ${
-          inverted ? 'text-porcelain' : 'text-ocean'
-        }`}
-      >
-        <rect
-          x="1"
-          y="1"
-          width="34"
-          height="34"
-          stroke={inverted ? 'rgba(247,246,242,0.55)' : '#9C8566'}
-          strokeWidth="1"
-        />
-        <path
-          d="M11 26L18 9L25 26"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          strokeLinecap="square"
-        />
-        <path
-          d="M13.5 21H22.5"
-          stroke={inverted ? '#E9E2D5' : '#A3573B'}
-          strokeWidth="1"
-        />
-        <path
-          d="M8 29.5H28"
-          stroke="currentColor"
-          strokeWidth="0.75"
-          strokeOpacity="0.45"
-        />
-      </svg>
+const TONE_HEX: Record<BrandLogoTone, string> = {
+  white: '#FFFFFF',
+  charcoal: '#1C1917',
+  ivory: '#F5F1EA',
+};
 
-      <span className="flex flex-col leading-none">
-        <span
-          className={`font-serif text-[20px] font-medium tracking-[0.14em] uppercase transition-colors duration-300 ${
-            inverted ? 'text-porcelain' : 'text-ocean'
-          }`}
-        >
-          Aurelia Grand
-        </span>
-        {!compact && (
-          <span
-            className={`mt-1 text-[9px] font-medium uppercase tracking-[0.32em] transition-colors duration-300 ${
-              inverted ? 'text-porcelain/75' : 'text-slateink'
-            }`}
-          >
-            Coastal Sanctuary
-          </span>
-        )}
-      </span>
+const FULL_LOGO_SRC = '/images/brand/aurelia-logo.png';
+const MONOGRAM_SRC = '/images/brand/aurelia-monogram.png';
+
+/**
+ * Renders the genuine Aurelia Grand Hotel transparent PNG logo or compact monogram
+ * through a CSS alpha mask using `currentColor`. No rectangular background, border,
+ * or container wraps the mark. Color can be animated smoothly by GSAP via the
+ * forwarded ref (for exact synchronization with header scroll transforms).
+ */
+export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function BrandLogo(
+  {
+    tone = 'charcoal',
+    variant = 'full',
+    compact = false,
+    animateEntrance = false,
+    sizeClassName,
+    className = '',
+  },
+  forwardedRef,
+) {
+  const maskRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!animateEntrance) return;
+    const target = maskRef.current;
+    if (!target) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        target,
+        { opacity: 0, y: 5, scale: 0.985 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.85,
+          delay: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    }, target);
+
+    return () => ctx.revert();
+  }, [animateEntrance]);
+
+  const isMonogram = variant === 'monogram';
+  const maskUrl = `url("${isMonogram ? MONOGRAM_SRC : FULL_LOGO_SRC}")`;
+  const aspectRatio = isMonogram ? '479 / 472' : '1968 / 489';
+
+  const defaultSize = isMonogram
+    ? 'h-[32px] lg:h-[40px]'
+    : compact
+      ? 'h-[30px] lg:h-[40px]'
+      : 'h-[32px] lg:h-[44px]';
+
+  return (
+    <span
+      ref={forwardedRef}
+      style={{ color: TONE_HEX[tone] }}
+      className={`group/logo inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${className}`}
+    >
+      <span
+        ref={maskRef}
+        role="img"
+        aria-label={isMonogram ? 'Aurelia Grand monogram' : 'Aurelia Grand Hotel'}
+        style={{
+          aspectRatio,
+          WebkitMaskImage: maskUrl,
+          maskImage: maskUrl,
+        }}
+        className={`brand-mark shrink-0 ${
+          isMonogram ? 'brand-mark-center' : ''
+        } ${sizeClassName ?? defaultSize} transition-[transform,opacity,height] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-80`}
+      />
     </span>
   );
-}
+});
