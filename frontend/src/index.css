@@ -82,7 +82,7 @@
 }
 
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .no-scrollbar {
@@ -92,6 +92,26 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Adaptive CSS-masked brand marks (zero rectangular container, pure currentColor) */
+.brand-mark {
+  display: block;
+  background-color: currentColor;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  will-change: transform, opacity;
+}
+
+.brand-mark-center {
+  -webkit-mask-position: center;
+  mask-position: center;
 }
 
 /* Subtle architectural folio paper texture */
