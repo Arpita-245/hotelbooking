@@ -4,6 +4,13 @@ import type { PoolClient } from 'pg';
 import { closePool, pool } from './pool';
 
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../../database/migrations');
+const MIGRATION_ADVISORY_LOCK_KEY = 42_081_701;
+
+function stripOuterTransaction(sql: string): string {
+  const withoutBegin = sql.replace(/^\s*(?:--[^\n]*\n|\s)*BEGIN\s*;/i, '');
+  const withoutCommit = withoutBegin.replace(/COMMIT\s*;\s*(?:--[^\n]*\n|\s)*$/i, '');
+  return withoutCommit;
+}
 
 export async function runMigrations(client?: PoolClient): Promise<string[]> {
   const ownClient = !client;
@@ -11,6 +18,8 @@ export async function runMigrations(client?: PoolClient): Promise<string[]> {
   const applied: string[] = [];
 
   try {
+    await db.query('SELECT pg_advisory_lock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
+
     await db.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version VARCHAR(64) PRIMARY KEY,
@@ -30,16 +39,34 @@ export async function runMigrations(client?: PoolClient): Promise<string[]> {
       if (existing.has(file)) {
         continue;
       }
-      const sql = await fs.readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
-      await db.query(sql);
-      await db.query('INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING', [
-        file,
-      ]);
-      applied.push(file);
+      const rawSql = await fs.readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
+      const sql = stripOuterTransaction(rawSql);
+      await db.query('BEGIN');
+      try {
+        await db.query('SET LOCAL statement_timeout = 0');
+        await db.query(sql);
+        await db.query('INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING', [
+          file,
+        ]);
+        await db.query('COMMIT');
+        applied.push(file);
+      } catch (err) {
+        try {
+          await db.query('ROLLBACK');
+        } catch {
+          // Connection may already be broken; rethrow original migration error.
+        }
+        throw err;
+      }
     }
 
     return applied;
   } finally {
+    try {
+      await db.query('SELECT pg_advisory_unlock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
+    } catch {
+      // Ignore unlock failure if connection dropped.
+    }
     if (ownClient) {
       db.release();
     }
