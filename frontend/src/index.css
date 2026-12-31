@@ -8,12 +8,26 @@
   --space-section-sm: clamp(1.75rem, 1.15rem + 1.8vw, 3.5rem);      /* 28 / 42 / 56px */
   --space-gutter: clamp(1.25rem, 0.75rem + 1.7vw, 3rem);            /* 20 / 36 / 48px */
   --space-content-gap: clamp(1.5rem, 0.9rem + 1.5vw, 2.75rem);      /* 24 / 36 / 44px */
+  --gallery-gap: 1.5rem;                                            /* 24px at lg */
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --gallery-gap: 2rem;                                            /* 32px at xl+ */
+  }
 }
 
 @layer base {
   html {
     background-color: #f7f6f2;
     color: #2b2623;
+    scroll-padding-top: 70px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 84px;
+    }
   }
 
   html.lenis,
@@ -128,25 +142,6 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Adaptive CSS-masked brand marks (zero rectangular container, pure currentColor) */
-.brand-mark {
-  display: block;
-  background-color: currentColor;
-  -webkit-mask-position: left center;
-  mask-position: left center;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
-
-.brand-mark-center {
-  -webkit-mask-position: center;
-  mask-position: center;
 }
 
 /* Subtle architectural folio paper texture */
