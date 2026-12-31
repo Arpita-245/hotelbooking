@@ -129,6 +129,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  if (pgCode === '57014') {
+    res.status(504).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Database request timed out. Please try again.',
+      },
+    });
+    return;
+  }
+
   if (pgCode === '22P02' || pgCode === '22003' || pgCode === '22021' || pgCode === '23514') {
     res.status(400).json({
       error: {
