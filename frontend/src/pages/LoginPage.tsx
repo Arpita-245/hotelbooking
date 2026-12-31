@@ -109,8 +109,6 @@ export function LoginPage() {
               src="/images/hero-lobby.png"
               alt="Aurelia Grand architectural limestone lobby"
               aspectClassName="h-full w-full"
-              eager
-              highPriority
             />
           </div>
           <div
@@ -124,9 +122,9 @@ export function LoginPage() {
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-sand">
               Aurelia Grand Ledger
             </p>
-            <h2 className="mt-2 font-serif text-3xl leading-[1.1]">
+            <p className="mt-2 font-serif text-3xl leading-[1.1]">
               Every stay, folio, and arrival detail in one calm ledger.
-            </h2>
+            </p>
             <p className="mt-3 text-xs leading-relaxed text-porcelain/80">
               Sign in as a guest to manage reservations, or use authorized staff
               credentials for the operations console.
@@ -141,15 +139,33 @@ export function LoginPage() {
             role="tablist"
             aria-label="Authentication mode"
           >
-            {(['login', 'register'] as const).map((item) => {
+            {(['login', 'register'] as const).map((item, idx) => {
               const active = mode === item;
               return (
                 <button
                   key={item}
+                  id={`auth-tab-${item}`}
                   type="button"
                   role="tab"
+                  tabIndex={active ? 0 : -1}
                   aria-selected={active}
                   onClick={() => switchMode(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      const next = idx === 0 ? 'register' : 'login';
+                      switchMode(next);
+                      document.getElementById(`auth-tab-${next}`)?.focus();
+                    } else if (e.key === 'Home') {
+                      e.preventDefault();
+                      switchMode('login');
+                      document.getElementById('auth-tab-login')?.focus();
+                    } else if (e.key === 'End') {
+                      e.preventDefault();
+                      switchMode('register');
+                      document.getElementById('auth-tab-register')?.focus();
+                    }
+                  }}
                   className={`relative pb-3 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
                     active ? 'text-ocean' : 'text-slateink hover:text-ocean'
                   }`}
@@ -204,10 +220,13 @@ export function LoginPage() {
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Elena Vance"
                   aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName?.[0] ? 'auth-name-error' : undefined}
                   className="editorial-input-underline"
                 />
                 {fieldErrors.fullName?.[0] && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.fullName[0]}</p>
+                  <p id="auth-name-error" className="mt-1.5 text-xs text-cancelled-ink">
+                    {fieldErrors.fullName[0]}
+                  </p>
                 )}
               </div>
             )}
@@ -225,10 +244,13 @@ export function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email?.[0] ? 'auth-email-error' : undefined}
                 className="editorial-input-underline"
               />
               {fieldErrors.email?.[0] && (
-                <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.email[0]}</p>
+                <p id="auth-email-error" className="mt-1.5 text-xs text-cancelled-ink">
+                  {fieldErrors.email[0]}
+                </p>
               )}
             </div>
 
@@ -245,10 +267,13 @@ export function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'login' ? 'Enter your password' : 'Minimum 8 characters'}
                 aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password?.[0] ? 'auth-password-error' : undefined}
                 className="editorial-input-underline"
               />
               {fieldErrors.password?.[0] && (
-                <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.password[0]}</p>
+                <p id="auth-password-error" className="mt-1.5 text-xs text-cancelled-ink">
+                  {fieldErrors.password[0]}
+                </p>
               )}
             </div>
 
