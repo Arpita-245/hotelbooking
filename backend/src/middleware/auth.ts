@@ -4,6 +4,7 @@ import { HttpError } from '../utils/httpError';
 import { verifyBookingToken, verifySessionToken } from '../utils/tokens';
 
 export const SESSION_COOKIE_NAME = 'agh_session';
+export const SESSION_HINT_COOKIE_NAME = 'agh_has_session';
 export const SESSION_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function getSessionCookieOptions() {
@@ -16,9 +17,28 @@ export function getSessionCookieOptions() {
   };
 }
 
+export function getSessionHintCookieOptions() {
+  return {
+    httpOnly: false,
+    sameSite: 'lax' as const,
+    secure: env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: SESSION_COOKIE_MAX_AGE_MS,
+  };
+}
+
 export function getClearSessionCookieOptions() {
   return {
     httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: env.NODE_ENV === 'production',
+    path: '/',
+  };
+}
+
+export function getClearSessionHintCookieOptions() {
+  return {
+    httpOnly: false,
     sameSite: 'lax' as const,
     secure: env.NODE_ENV === 'production',
     path: '/',
