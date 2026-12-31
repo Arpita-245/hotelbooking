@@ -91,10 +91,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="editorial-container py-10 lg:py-16">
+    <div className="subpage-shell editorial-container">
       <div className="mx-auto grid max-w-6xl grid-cols-1 overflow-hidden border border-limestone bg-chalk shadow-editorial lg:grid-cols-12">
         {/* Left Full-Height Architectural Photography */}
-        <div className="relative hidden overflow-hidden bg-ocean lg:col-span-5 lg:flex lg:min-h-[600px] lg:flex-col lg:justify-end">
+        <div className="relative hidden overflow-hidden bg-ocean lg:col-span-5 lg:flex lg:min-h-[500px] lg:flex-col lg:justify-end">
           <div className="absolute inset-0">
             <RoomImage
               src="/images/hero-lobby.png"
@@ -112,7 +112,7 @@ export function LoginPage() {
             <BrandLogo variant="monogram" tone="white" sizeClassName="h-[44px]" />
           </div>
           <div className="relative z-10 p-9 text-porcelain">
-            <p className="text-[10px] font-medium uppercase tracking-[0.26em] text-sand">
+            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-sand">
               Aurelia Grand Ledger
             </p>
             <h2 className="mt-2 font-serif text-3xl leading-[1.1]">
@@ -126,9 +126,9 @@ export function LoginPage() {
         </div>
 
         {/* Right Porcelain Auth Ledger */}
-        <div className="p-7 sm:p-11 lg:col-span-7 lg:p-14">
+        <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <div
-            className="inline-flex border-b border-limestone"
+            className="inline-flex gap-7 border-b border-limestone"
             role="tablist"
             aria-label="Authentication mode"
           >
@@ -141,7 +141,7 @@ export function LoginPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => switchMode(item)}
-                  className={`relative pb-3 pr-7 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors ${
+                  className={`relative pb-3 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
                     active ? 'text-ocean' : 'text-slateink hover:text-ocean'
                   }`}
                 >
@@ -150,7 +150,7 @@ export function LoginPage() {
                     <motion.span
                       layoutId="auth-mode"
                       transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                      className="absolute left-0 right-7 -bottom-px h-[2px] bg-terracotta"
+                      className="absolute inset-x-0 -bottom-px h-[2px] bg-terracotta"
                     />
                   )}
                 </button>
