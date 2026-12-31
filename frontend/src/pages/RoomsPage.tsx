@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays } from 'lucide-react';
@@ -40,7 +40,7 @@ function SpreadSkeleton() {
 export function RoomsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const values: FilterValues = useMemo(
+  const urlValues: FilterValues = useMemo(
     () => ({
       roomType: parseRoomType(searchParams.get('roomType')),
       minPrice: searchParams.get('minPrice') ?? '',
@@ -53,11 +53,77 @@ export function RoomsPage() {
     [searchParams],
   );
 
-  const [debouncedSearch, setDebouncedSearch] = useState(values.search);
+  // Buffer text & price inputs locally so rapid keystrokes never drop characters
+  const [draftSearch, setDraftSearch] = useState(urlValues.search);
+  const [draftMinPrice, setDraftMinPrice] = useState(urlValues.minPrice);
+  const [draftMaxPrice, setDraftMaxPrice] = useState(urlValues.maxPrice);
+
+  const lastCommittedRef = useRef({
+    search: urlValues.search,
+    minPrice: urlValues.minPrice,
+    maxPrice: urlValues.maxPrice,
+  });
+
+  // Sync drafts only when URL changes externally (reset, back/forward, direct link)
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(values.search), 280);
+    if (urlValues.search !== lastCommittedRef.current.search) {
+      setDraftSearch(urlValues.search);
+      lastCommittedRef.current.search = urlValues.search;
+    }
+    if (urlValues.minPrice !== lastCommittedRef.current.minPrice) {
+      setDraftMinPrice(urlValues.minPrice);
+      lastCommittedRef.current.minPrice = urlValues.minPrice;
+    }
+    if (urlValues.maxPrice !== lastCommittedRef.current.maxPrice) {
+      setDraftMaxPrice(urlValues.maxPrice);
+      lastCommittedRef.current.maxPrice = urlValues.maxPrice;
+    }
+  }, [urlValues.search, urlValues.minPrice, urlValues.maxPrice]);
+
+  // Debounce-commit buffered inputs to URL using functional update (no sibling overwrite)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const nextSearch = draftSearch;
+      const nextMin = draftMinPrice;
+      const nextMax = draftMaxPrice;
+      if (
+        nextSearch === lastCommittedRef.current.search &&
+        nextMin === lastCommittedRef.current.minPrice &&
+        nextMax === lastCommittedRef.current.maxPrice
+      ) {
+        return;
+      }
+      lastCommittedRef.current = {
+        search: nextSearch,
+        minPrice: nextMin,
+        maxPrice: nextMax,
+      };
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextSearch) next.set('search', nextSearch);
+          else next.delete('search');
+          if (nextMin) next.set('minPrice', nextMin);
+          else next.delete('minPrice');
+          if (nextMax) next.set('maxPrice', nextMax);
+          else next.delete('maxPrice');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [values.search]);
+  }, [draftSearch, draftMinPrice, draftMaxPrice, setSearchParams]);
+
+  const values: FilterValues = useMemo(
+    () => ({
+      ...urlValues,
+      search: draftSearch,
+      minPrice: draftMinPrice,
+      maxPrice: draftMaxPrice,
+    }),
+    [urlValues, draftSearch, draftMinPrice, draftMaxPrice],
+  );
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,42 +132,57 @@ export function RoomsPage() {
 
   const updateFilters = useCallback(
     (patch: Partial<FilterValues>) => {
-      const next = new URLSearchParams(searchParams);
-      const merged: FilterValues = { ...values, ...patch };
-      const entries: Array<[keyof FilterValues, string]> = [
-        ['roomType', merged.roomType],
-        ['minPrice', merged.minPrice],
-        ['maxPrice', merged.maxPrice],
-        ['guests', merged.guests],
-        ['search', merged.search],
-        ['checkIn', merged.checkIn],
-        ['checkOut', merged.checkOut],
+      if (patch.search !== undefined) setDraftSearch(patch.search);
+      if (patch.minPrice !== undefined) setDraftMinPrice(patch.minPrice);
+      if (patch.maxPrice !== undefined) setDraftMaxPrice(patch.maxPrice);
+
+      const immediateKeys: Array<keyof FilterValues> = [
+        'roomType',
+        'guests',
+        'checkIn',
+        'checkOut',
       ];
-      for (const [k, v] of entries) {
-        if (v) next.set(k, v);
-        else next.delete(k);
-      }
-      setSearchParams(next, { replace: true });
+      const hasImmediate = immediateKeys.some((k) => patch[k] !== undefined);
+      if (!hasImmediate) return;
+
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const key of immediateKeys) {
+            const val = patch[key];
+            if (val !== undefined) {
+              if (val) next.set(key, val);
+              else next.delete(key);
+            }
+          }
+          return next;
+        },
+        { replace: true },
+      );
     },
-    [searchParams, setSearchParams, values],
+    [setSearchParams],
   );
 
   const handleReset = useCallback(() => {
+    setDraftSearch('');
+    setDraftMinPrice('');
+    setDraftMaxPrice('');
+    lastCommittedRef.current = { search: '', minPrice: '', maxPrice: '' };
     setSearchParams({}, { replace: true });
   }, [setSearchParams]);
 
   const hasValidDatePair =
-    isValidISODate(values.checkIn) &&
-    isValidISODate(values.checkOut) &&
-    values.checkOut > values.checkIn;
+    isValidISODate(urlValues.checkIn) &&
+    isValidISODate(urlValues.checkOut) &&
+    urlValues.checkOut > urlValues.checkIn;
 
   const hasIncompleteDatePair =
-    Boolean(values.checkIn) !== Boolean(values.checkOut);
+    Boolean(urlValues.checkIn) !== Boolean(urlValues.checkOut);
 
   const hasInvertedDatePair =
-    isValidISODate(values.checkIn) &&
-    isValidISODate(values.checkOut) &&
-    values.checkOut <= values.checkIn;
+    isValidISODate(urlValues.checkIn) &&
+    isValidISODate(urlValues.checkOut) &&
+    urlValues.checkOut <= urlValues.checkIn;
 
   useEffect(() => {
     if (hasIncompleteDatePair || hasInvertedDatePair) {
@@ -118,13 +199,13 @@ export function RoomsPage() {
     api
       .getRooms(
         {
-          roomType: values.roomType || undefined,
-          minPrice: values.minPrice || undefined,
-          maxPrice: values.maxPrice || undefined,
-          guests: values.guests || undefined,
-          search: debouncedSearch || undefined,
-          checkIn: hasValidDatePair ? values.checkIn : undefined,
-          checkOut: hasValidDatePair ? values.checkOut : undefined,
+          roomType: urlValues.roomType || undefined,
+          minPrice: urlValues.minPrice || undefined,
+          maxPrice: urlValues.maxPrice || undefined,
+          guests: urlValues.guests || undefined,
+          search: urlValues.search || undefined,
+          checkIn: hasValidDatePair ? urlValues.checkIn : undefined,
+          checkOut: hasValidDatePair ? urlValues.checkOut : undefined,
         },
         controller.signal,
       )
@@ -145,20 +226,20 @@ export function RoomsPage() {
 
     return () => controller.abort();
   }, [
-    values.roomType,
-    values.minPrice,
-    values.maxPrice,
-    values.guests,
-    values.checkIn,
-    values.checkOut,
-    debouncedSearch,
+    urlValues.roomType,
+    urlValues.minPrice,
+    urlValues.maxPrice,
+    urlValues.guests,
+    urlValues.checkIn,
+    urlValues.checkOut,
+    urlValues.search,
     hasValidDatePair,
     hasIncompleteDatePair,
     hasInvertedDatePair,
     reloadKey,
   ]);
 
-  const filterKey = `${values.roomType}|${values.guests}|${values.minPrice}|${values.maxPrice}|${values.checkIn}|${values.checkOut}|${debouncedSearch}`;
+  const filterKey = `${urlValues.roomType}|${urlValues.guests}|${urlValues.minPrice}|${urlValues.maxPrice}|${urlValues.checkIn}|${urlValues.checkOut}|${urlValues.search}`;
 
   return (
     <div className="py-12 lg:py-20">
