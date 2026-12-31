@@ -142,14 +142,14 @@ export function BookingsPage() {
   };
 
   return (
-    <div className="py-12 lg:py-20">
-      <div className="editorial-container space-y-16">
+    <div className="subpage-shell">
+      <div className="editorial-container space-y-9 lg:space-y-11">
         <header className="no-print max-w-2xl">
           <p className="editorial-eyebrow">Guest Concierge Ledger</p>
-          <h1 className="mt-3 font-serif text-5xl leading-[1.03] text-ocean sm:text-6xl">
+          <h1 className="mt-2.5 font-serif text-4xl leading-[1.04] text-ocean sm:text-5xl">
             Manage Your Stays
           </h1>
-          <p className="mt-4 text-sm leading-[1.85] text-slateink sm:text-base">
+          <p className="mt-3 text-sm leading-[1.8] text-slateink sm:text-base">
             Retrieve a confirmed folio with your reference code and email address, or sign
             in to review reservations linked to your account.
           </p>
@@ -164,7 +164,7 @@ export function BookingsPage() {
         )}
 
         {/* Find My Booking */}
-        <section className="no-print border-y border-limestone bg-chalk p-6 sm:p-9">
+        <section className="no-print border-y border-limestone bg-chalk p-5 sm:p-7 lg:p-8">
           <div className="flex items-center gap-2.5">
             <KeyRound className="h-5 w-5 text-terracotta" strokeWidth={1.5} />
             <h2 className="font-serif text-3xl text-ocean">Find My Booking</h2>
@@ -210,7 +210,7 @@ export function BookingsPage() {
             <button
               type="submit"
               disabled={lookupLoading}
-              className="btn-primary h-[44px] whitespace-nowrap px-7"
+              className="btn-primary min-h-[42px] whitespace-nowrap px-7 py-2.5"
             >
               <Search className="h-4 w-4" />
               {lookupLoading ? 'Searching...' : 'Look Up Stay'}
@@ -318,7 +318,7 @@ export function BookingsPage() {
                       <p className="font-serif text-3xl text-ocean tabular-nums">
                         {formatCurrencyExact(booking.totalAmount)}
                       </p>
-                      <p className="text-[10px] uppercase tracking-[0.18em] text-slateink">
+                      <p className="text-[11px] uppercase tracking-[0.14em] text-slateink">
                         Total
                       </p>
                     </div>
@@ -335,7 +335,7 @@ export function BookingsPage() {
                         <button
                           type="button"
                           onClick={() => setCancelTarget(booking)}
-                          className="inline-flex items-center gap-1.5 border border-cancelled-ink/35 bg-chalk px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-cancelled-ink transition-colors hover:bg-cancelled-bg"
+                          className="btn-sm border border-cancelled-ink/35 bg-chalk text-cancelled-ink hover:bg-cancelled-bg"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel
@@ -350,7 +350,7 @@ export function BookingsPage() {
         </section>
 
         {/* Protected Staff Management Callout */}
-        <section className="no-print border border-limestone bg-sand/45 p-7 sm:p-9">
+        <section className="no-print border border-limestone bg-sand/45 p-6 sm:p-7 lg:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-bronze/70 bg-chalk text-ocean">
