@@ -3,6 +3,7 @@ import { Check, Copy, Printer, XCircle } from 'lucide-react';
 import { formatDateRange, formatDisplayDate, formatTimestamp } from '../lib/dates';
 import { formatCurrencyExact, pluralize } from '../lib/format';
 import type { Booking } from '../types/api';
+import { BrandLogo } from './BrandLogo';
 import { RoomImage } from './RoomImage';
 import { StatusBadge } from './StatusBadge';
 
@@ -13,6 +14,10 @@ interface BookingReceiptProps {
   cancelling?: boolean;
 }
 
+/**
+ * Tactile hotel reservation folio receipt crafted with ocean header band,
+ * perforated limestone divider, chalk paper texture, and print-ready CSS.
+ */
 export function BookingReceipt({
   booking,
   onRequestCancel,
@@ -32,20 +37,35 @@ export function BookingReceipt({
   };
 
   return (
-    <article className="print-receipt overflow-hidden rounded-sm border border-stoneborder bg-white shadow-card">
-      {/* Receipt Header */}
-      <div className="flex flex-col gap-5 border-b border-stoneborder bg-alabaster/70 px-6 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+    <article className="print-receipt folio-paper overflow-hidden border border-limestone shadow-editorial">
+      {/* Top Ocean Architectural Band */}
+      <div className="flex flex-col gap-5 bg-ocean px-6 py-7 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-9">
+        <BrandLogo inverted />
+        <div className="flex flex-wrap items-center gap-4 sm:justify-end">
+          <div className="sm:text-right">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-bronze">
+              Official Reservation Folio
+            </p>
+            <p className="mt-1 text-xs text-porcelain/75 tabular-nums">
+              Issued {formatTimestamp(booking.createdAt)} &middot; ID #{booking.id}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Reference Strip */}
+      <div className="flex flex-col gap-4 border-b border-dashed border-bronze/60 bg-chalk px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-9">
         <div>
-          <p className="editorial-eyebrow">Aurelia Grand Hotel &middot; Reservation Record</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h2 className="font-serif text-2xl tracking-wide text-espresso tabular-nums sm:text-3xl">
+          <p className="editorial-eyebrow">Reference Code</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-3">
+            <h2 className="font-mono text-2xl font-medium tracking-[0.12em] text-ocean tabular-nums sm:text-3xl">
               {booking.referenceCode}
             </h2>
             <button
               type="button"
               onClick={() => void handleCopy()}
               aria-label="Copy reservation reference code"
-              className="no-print inline-flex items-center gap-1.5 rounded-sm border border-stoneborder bg-white px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-mutedstone transition-colors hover:border-brass hover:text-espresso"
+              className="no-print inline-flex items-center gap-1.5 border border-limestone bg-porcelain px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
             >
               {copied ? (
                 <>
@@ -60,27 +80,25 @@ export function BookingReceipt({
               )}
             </button>
           </div>
-          <p className="mt-1.5 text-xs text-mutedstone tabular-nums">
-            Issued {formatTimestamp(booking.createdAt)} &middot; Booking ID #{booking.id}
-          </p>
         </div>
 
         <StatusBadge status={booking.status} className="self-start sm:self-center" />
       </div>
 
-      {/* Main Content */}
-      <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-12">
+      {/* Folio Body */}
+      <div className="grid grid-cols-1 gap-8 p-6 sm:p-9 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <RoomImage
             src={booking.roomImageUrl}
             alt={booking.roomName}
             aspectClassName="aspect-[16/10]"
-            className="rounded-sm"
           />
           <div className="mt-4">
             <p className="editorial-eyebrow">{booking.roomType}</p>
-            <h3 className="mt-1 font-serif text-xl text-espresso">{booking.roomName}</h3>
-            <p className="mt-1 text-sm text-mutedstone tabular-nums">
+            <h3 className="mt-1 font-serif text-3xl leading-tight text-ocean">
+              {booking.roomName}
+            </h3>
+            <p className="mt-1.5 text-sm text-slateink tabular-nums">
               {formatDateRange(booking.checkInDate, booking.checkOutDate)} &middot;{' '}
               {pluralize(booking.nights, 'night')}
             </p>
@@ -88,80 +106,80 @@ export function BookingReceipt({
         </div>
 
         <div className="space-y-6 lg:col-span-7">
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-5 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
+            <div className="border-b border-limestone/80 pb-3">
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Primary Guest
               </dt>
-              <dd className="mt-1 font-medium text-espresso">{booking.customerName}</dd>
+              <dd className="mt-1 font-medium text-ocean">{booking.customerName}</dd>
             </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+            <div className="border-b border-limestone/80 pb-3">
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Confirmation Email
               </dt>
-              <dd className="mt-1 break-all text-espresso">{booking.customerEmail}</dd>
+              <dd className="mt-1 break-all text-ocean">{booking.customerEmail}</dd>
             </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+            <div className="border-b border-limestone/80 pb-3">
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Check-In
               </dt>
-              <dd className="mt-1 font-medium text-espresso tabular-nums">
+              <dd className="mt-1 font-medium text-ocean tabular-nums">
                 {formatDisplayDate(booking.checkInDate)}
               </dd>
-              <dd className="text-xs text-mutedstone">From 3:00 PM</dd>
+              <dd className="text-xs text-slateink">From 3:00 PM</dd>
             </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+            <div className="border-b border-limestone/80 pb-3">
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Check-Out
               </dt>
-              <dd className="mt-1 font-medium text-espresso tabular-nums">
+              <dd className="mt-1 font-medium text-ocean tabular-nums">
                 {formatDisplayDate(booking.checkOutDate)}
               </dd>
-              <dd className="text-xs text-mutedstone">Until 11:00 AM</dd>
+              <dd className="text-xs text-slateink">Until 11:00 AM</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Guests
               </dt>
-              <dd className="mt-1 font-medium text-espresso tabular-nums">
+              <dd className="mt-1 font-medium text-ocean tabular-nums">
                 {pluralize(booking.guests, 'Guest')}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
-                Nightly Rate
+              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                Nightly Rate Snapshot
               </dt>
-              <dd className="mt-1 font-medium text-espresso tabular-nums">
+              <dd className="mt-1 font-medium text-ocean tabular-nums">
                 {formatCurrencyExact(booking.pricePerNightSnapshot)} / night
               </dd>
             </div>
           </dl>
 
           {booking.specialRequests && (
-            <div className="rounded-sm border border-stoneborder bg-alabaster px-4 py-3.5 text-sm">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-mutedstone">
+            <div className="border-l-2 border-bronze bg-porcelain px-4 py-3 text-sm">
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                 Special Requests
               </p>
-              <p className="mt-1 text-espresso">{booking.specialRequests}</p>
+              <p className="mt-1 text-ocean">{booking.specialRequests}</p>
             </div>
           )}
 
-          {/* Total Breakdown */}
-          <div className="border-t border-stoneborder pt-5">
-            <div className="flex items-center justify-between text-sm text-mutedstone">
+          {/* Perforated Total Section */}
+          <div className="border-t border-dashed border-bronze/60 pt-5">
+            <div className="flex items-center justify-between text-sm text-slateink">
               <span className="tabular-nums">
                 {formatCurrencyExact(booking.pricePerNightSnapshot)} &times;{' '}
                 {pluralize(booking.nights, 'night')}
               </span>
               <span className="tabular-nums">{formatCurrencyExact(booking.totalAmount)}</span>
             </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-espresso">
+            <div className="mt-3 flex items-baseline justify-between gap-4">
+              <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
                 {booking.status === 'cancelled' ? 'Original Stay Total' : 'Total Stay Amount'}
               </span>
               <span
-                className={`font-serif text-3xl tabular-nums ${
-                  booking.status === 'cancelled' ? 'text-mutedstone line-through' : 'text-espresso'
+                className={`font-serif text-4xl tabular-nums ${
+                  booking.status === 'cancelled' ? 'text-slateink line-through' : 'text-ocean'
                 }`}
               >
                 {formatCurrencyExact(booking.totalAmount)}
@@ -169,9 +187,8 @@ export function BookingReceipt({
             </div>
           </div>
 
-          {/* Actions */}
           {(showPrint || (onRequestCancel && booking.status === 'confirmed')) && (
-            <div className="no-print flex flex-wrap items-center gap-3 border-t border-stoneborder pt-5">
+            <div className="no-print flex flex-wrap items-center gap-3 border-t border-limestone pt-5">
               {showPrint && (
                 <button
                   type="button"
@@ -179,7 +196,7 @@ export function BookingReceipt({
                   className="btn-secondary px-5 py-2.5"
                 >
                   <Printer className="h-4 w-4" />
-                  Print Receipt
+                  Print Folio
                 </button>
               )}
               {onRequestCancel && booking.status === 'confirmed' && (
@@ -187,7 +204,7 @@ export function BookingReceipt({
                   type="button"
                   onClick={onRequestCancel}
                   disabled={cancelling}
-                  className="inline-flex items-center gap-2 rounded-sm border border-rose-300 bg-white px-5 py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-cancelled-ink transition-colors hover:bg-cancelled-bg disabled:opacity-50"
+                  className="inline-flex items-center gap-2 border border-cancelled-ink/35 bg-chalk px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cancelled-ink transition-colors hover:bg-cancelled-bg disabled:opacity-50"
                 >
                   <XCircle className="h-4 w-4" />
                   Cancel Reservation
