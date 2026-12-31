@@ -1,246 +1,762 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, Compass, KeyRound, MapPin, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowLeft, ArrowRight, Clock, MapPin } from 'lucide-react';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { RoomGridSkeleton } from '../components/LoadingSkeleton';
+import { MagneticButton } from '../components/MagneticButton';
 import { RoomCard } from '../components/RoomCard';
+import { RoomImage } from '../components/RoomImage';
 import { SearchBar } from '../components/SearchBar';
+import { useSmoothScroll } from '../components/SmoothScroll';
 import { api, ApiClientError } from '../lib/api';
 import type { Room } from '../types/api';
 
-const PILLARS = [
+gsap.registerPlugin(ScrollTrigger);
+
+interface ExperienceItem {
+  id: string;
+  index: string;
+  label: string;
+  title: string;
+  description: string;
+  image: string;
+  detail: string;
+}
+
+const EXPERIENCES: ExperienceItem[] = [
   {
-    icon: Compass,
-    title: 'Architectural Serenity',
+    id: 'terrace',
+    index: '01',
+    label: 'The Pool Terrace',
+    title: 'Sunlight across quiet limestone.',
     description:
-      'Travertine hallways, lime-washed walls, and courtyard greenery soften the rhythm of the city outside.',
+      'Set slightly above the shoreline, the saltwater lap pool opens straight to the horizon. Shaded linen loungers and calm acoustics keep the terrace unhurried from first light through dusk.',
+    image: '/images/exp-terrace.png',
+    detail: 'Open daily for resident guests',
   },
   {
-    icon: Sparkles,
-    title: 'Curated Comfort',
+    id: 'courtyards',
+    index: '02',
+    label: 'Quiet Courtyards',
+    title: 'Rooms shaped around garden shade.',
     description:
-      'Eight individually styled rooms and residences dressed in Belgian linen, brushed brass, and natural oak.',
+      'Inland wings look onto walled courtyards planted with olive, citrus, and pale stone paths. Deep timber shutters filter afternoon heat while inviting sea air indoors.',
+    image: '/images/room-single-courtyard.png',
+    detail: 'Natural daylight and acoustic calm',
   },
   {
-    icon: KeyRound,
-    title: 'Concierge Care',
+    id: 'dining',
+    index: '03',
+    label: 'Evening Table',
+    title: 'Coastal produce served simply.',
     description:
-      'Direct reservations with transparent nightly rates, effortless arrival coordination, and instant confirmation.',
+      'As the water cools, our dining room sets a short menu built around local line-caught fish, orchard fruit, olive oil, and cellar whites poured beneath soft plaster vaults.',
+    image: '/images/exp-dining.png',
+    detail: 'Breakfast and evening service',
   },
 ];
 
 export function HomePage() {
+  const { scrollTo } = useSmoothScroll();
+
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [heroLoaded, setHeroLoaded] = useState(false);
-  const [heroFailed, setHeroFailed] = useState(false);
 
-  const loadFeatured = () => {
+  const [activeExpId, setActiveExpId] = useState<string>(EXPERIENCES[0]?.id ?? 'terrace');
+  const activeExp =
+    EXPERIENCES.find((item) => item.id === activeExpId) ?? EXPERIENCES[0]!;
+
+  // Hero progressive image fallback: hero-pool -> hero-lobby -> ocean ground
+  const [heroStage, setHeroStage] = useState<'pool' | 'lobby' | 'none'>('pool');
+  const [heroLoaded, setHeroLoaded] = useState(false);
+
+  // GSAP refs
+  const pageRef = useRef<HTMLDivElement>(null);
+  const heroSectionRef = useRef<HTMLElement>(null);
+  const heroImageWrapRef = useRef<HTMLDivElement>(null);
+  const heroTitleWrapRef = useRef<HTMLDivElement>(null);
+  const gallerySectionRef = useRef<HTMLElement>(null);
+  const galleryTrackRef = useRef<HTMLDivElement>(null);
+  const galleryProgressRef = useRef<HTMLDivElement>(null);
+  const gallerySTRef = useRef<ScrollTrigger | null>(null);
+  const mobileCarouselRef = useRef<HTMLDivElement>(null);
+
+  const loadRooms = () => {
     setLoading(true);
     setError(null);
     api
       .getRooms()
       .then((res) => {
-        // Feature a balanced cross-section of suites and rooms from live API response
-        const ordered = [...res.data].sort((a, b) => b.pricePerNight - a.pricePerNight);
-        setRooms(ordered.slice(0, 3));
+        setRooms(res.data);
       })
       .catch((err) => {
         setError(
           err instanceof ApiClientError
             ? err.message
-            : 'Unable to load featured accommodations right now.',
+            : 'Unable to load residences right now.',
         );
       })
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    loadFeatured();
+    loadRooms();
   }, []);
 
+  // GSAP Hero Entrance Timeline, Parallax & Chapter Reveals
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const page = pageRef.current;
+    if (!page) return;
+
+    const ctx = gsap.context(() => {
+      // Grid hairlines draw downward
+      gsap.from('.hero-grid-line', {
+        scaleY: 0,
+        transformOrigin: 'top center',
+        duration: 1.15,
+        stagger: 0.08,
+        ease: 'power3.out',
+      });
+
+      // Masked photography clip-path reveal + subtle scale settle
+      if (heroImageWrapRef.current) {
+        gsap.fromTo(
+          heroImageWrapRef.current,
+          { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.08 },
+          {
+            clipPath: 'inset(0% 0% 0% 0%)',
+            scale: 1,
+            duration: 1.35,
+            ease: 'power3.out',
+          },
+        );
+      }
+
+      // Line-by-line masked headline rise
+      gsap.from('.hero-reveal-line', {
+        yPercent: 108,
+        duration: 1.05,
+        stagger: 0.12,
+        delay: 0.18,
+        ease: 'power4.out',
+      });
+
+      // Search strip settle
+      gsap.from('.hero-search-dock', {
+        y: 26,
+        opacity: 0,
+        duration: 0.9,
+        delay: 0.45,
+        ease: 'power3.out',
+      });
+
+      // Hero Scroll Depth Parallax (headline moves slightly slower than horizon frame)
+      if (heroSectionRef.current && heroTitleWrapRef.current) {
+        gsap.to(heroTitleWrapRef.current, {
+          yPercent: 18,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroSectionRef.current,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+      }
+
+      if (heroSectionRef.current && heroImageWrapRef.current) {
+        gsap.to(heroImageWrapRef.current, {
+          yPercent: 10,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: heroSectionRef.current,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+      }
+
+      // Chapter 01 reveal
+      gsap.from('.chapter-01-reveal', {
+        y: 36,
+        opacity: 0,
+        duration: 0.9,
+        stagger: 0.14,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#chapter-01',
+          start: 'top 76%',
+          once: true,
+        },
+      });
+
+      gsap.from('.chapter-01-media', {
+        clipPath: 'inset(8% 0% 0% 0%)',
+        duration: 1.1,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#chapter-01',
+          start: 'top 78%',
+          once: true,
+        },
+      });
+
+      // Closing band gentle rise
+      gsap.from('.closing-reveal', {
+        y: 28,
+        opacity: 0,
+        duration: 0.85,
+        stagger: 0.12,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#closing-band',
+          start: 'top 80%',
+          once: true,
+        },
+      });
+    }, page);
+
+    return () => ctx.revert();
+  }, []);
+
+  // GSAP Desktop Pinned Horizontal Room Gallery
+  useEffect(() => {
+    if (rooms.length === 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const section = gallerySectionRef.current;
+    const track = galleryTrackRef.current;
+    const progress = galleryProgressRef.current;
+    if (!section || !track) return;
+
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
+
+      mm.add('(min-width: 1024px)', () => {
+        const getScrollDistance = () => {
+          const parentWidth = track.parentElement?.clientWidth ?? window.innerWidth;
+          return Math.max(0, track.scrollWidth - parentWidth);
+        };
+
+        if (getScrollDistance() <= 0) return;
+
+        const tween = gsap.to(track, {
+          x: () => -getScrollDistance(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: () => `+=${Math.max(500, getScrollDistance() * 1.05)}`,
+            pin: true,
+            scrub: 0.65,
+            invalidateOnRefresh: true,
+            anticipatePin: 1,
+            onUpdate: (self) => {
+              if (progress) {
+                gsap.set(progress, { scaleX: self.progress });
+              }
+            },
+          },
+        });
+
+        gallerySTRef.current = tween.scrollTrigger ?? null;
+      });
+    }, section);
+
+    const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 160);
+
+    return () => {
+      window.clearTimeout(refreshTimer);
+      gallerySTRef.current = null;
+      ctx.revert();
+    };
+  }, [rooms]);
+
+  const handleGalleryStep = (direction: -1 | 1) => {
+    const st = gallerySTRef.current;
+    if (st && window.innerWidth >= 1024) {
+      const span = st.end - st.start;
+      const step = Math.max(span / Math.max(1, rooms.length - 1), 220);
+      const target = Math.max(st.start, Math.min(st.end, window.scrollY + direction * step));
+      scrollTo(target, false);
+      return;
+    }
+
+    if (mobileCarouselRef.current) {
+      const amount = Math.round(mobileCarouselRef.current.clientWidth * 0.85);
+      mobileCarouselRef.current.scrollBy({
+        left: direction * amount,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  const heroWebp =
+    heroStage === 'pool' ? '/images/hero-pool.webp' : '/images/hero-lobby.webp';
+  const heroPng =
+    heroStage === 'pool' ? '/images/hero-pool.png' : '/images/hero-lobby.png';
+
+  const handleHeroError = () => {
+    if (heroStage === 'pool') {
+      setHeroLoaded(false);
+      setHeroStage('lobby');
+    } else {
+      setHeroStage('none');
+    }
+  };
+
   return (
-    <div>
-      {/* Full-Bleed Immersive Hero */}
-      <section className="relative flex min-h-[86svh] flex-col justify-end overflow-hidden bg-espresso pb-12 pt-32 sm:pb-16 lg:min-h-[90svh] lg:pb-20">
-        {!heroFailed && (
-          <img
-            src="/images/hero-lobby.png"
-            alt="Aurelia Grand Hotel sunlit travertine lobby with sculptural arches and warm brass lighting"
-            onLoad={() => setHeroLoaded(true)}
-            onError={() => setHeroFailed(true)}
-            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
-              heroLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        )}
+    <div ref={pageRef}>
+      {/* ============================================================
+          CINEMATIC FULL-VIEWPORT HERO
+         ============================================================ */}
+      <section
+        ref={heroSectionRef}
+        className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-ocean"
+      >
+        {/* Full-bleed background photograph with WebP negotiation */}
+        <div
+          ref={heroImageWrapRef}
+          className="absolute inset-0 will-change-transform"
+        >
+          {heroStage !== 'none' && (
+            <picture className="block h-full w-full">
+              <source srcSet={heroWebp} type="image/webp" />
+              <img
+                src={heroPng}
+                alt="Aurelia Grand coastal infinity pool overlooking calm horizon waters"
+                loading="eager"
+                decoding="sync"
+                onLoad={() => setHeroLoaded(true)}
+                onError={handleHeroError}
+                {...({ fetchpriority: 'high' } as Record<string, string>)}
+                className={`h-full w-full object-cover object-center transition-opacity duration-700 ${
+                  heroLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            </picture>
+          )}
+        </div>
+
+        {/* Restrained layered ocean scrim for crisp contrast */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/40 to-espresso/50"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ocean-deep/85 via-ocean/25 to-ocean-deep/45"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-espresso/75 via-espresso/30 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-ocean-deep/75 via-ocean-deep/30 to-transparent"
         />
 
-        <div className="editorial-container relative z-10">
-          <div className="max-w-2xl animate-fade-in">
-            <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-[#E6CFA6]">
-              Belvedere Terrace &middot; Est. 1928
-            </p>
-            <h1 className="mt-4 font-serif text-4xl font-normal leading-[1.08] tracking-[-0.01em] text-alabaster sm:text-6xl lg:text-[66px]">
-              Quiet luxury, composed in stone &amp; light.
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-alabaster/85 sm:text-lg">
-              A restored boutique residence of eight intimate rooms and suites — built for
-              unhurried mornings, tactile calm, and effortless stays.
+        {/* Swiss Vertical Architectural Grid Lines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 grid grid-cols-2 md:grid-cols-4"
+        >
+          <div className="hero-grid-line h-full border-r border-white/10" />
+          <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
+          <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
+          <div className="hero-grid-line h-full" />
+        </div>
+
+        {/* Spacer for header height */}
+        <div className="h-24 shrink-0" />
+
+        {/* Oversized Editorial Headline with Parallax Depth */}
+        <div
+          ref={heroTitleWrapRef}
+          className="editorial-container relative z-10 my-auto py-8 sm:py-12 will-change-transform"
+        >
+          <div className="overflow-hidden">
+            <p className="hero-reveal-line text-[10px] font-medium uppercase tracking-[0.34em] text-sand sm:text-[11px]">
+              Coastal Sanctuary &middot; Direct Reservations
             </p>
           </div>
 
-          {/* Floating Crisp Ivory Availability Search Bar */}
-          <div className="mt-10 max-w-4xl animate-fade-in lg:mt-12">
-            <SearchBar />
+          <h1 className="mt-4 font-serif font-light text-porcelain">
+            <span className="block overflow-hidden pb-1">
+              <span className="hero-reveal-line block text-[clamp(3.6rem,11.5vw,9.8rem)] uppercase leading-[0.88] tracking-[-0.03em]">
+                Aurelia
+              </span>
+            </span>
+            <span className="block overflow-hidden pb-2 sm:pl-[6%]">
+              <span className="hero-reveal-line block text-[clamp(2.4rem,6.8vw,5.9rem)] italic font-light leading-[0.94] tracking-[-0.015em] text-sand">
+                Stillness by the Sea
+              </span>
+            </span>
+          </h1>
+
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-6 border-t border-white/20 pt-5">
+            <p className="max-w-md text-xs leading-relaxed text-porcelain/85 sm:text-sm">
+              Limestone architecture, open horizon terraces, and quiet residences reserved
+              directly with instant confirmation.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => scrollTo('#chapter-01', false)}
+              className="group hidden items-center gap-3 text-[10px] font-medium uppercase tracking-[0.26em] text-porcelain/85 transition-colors hover:text-white sm:inline-flex"
+            >
+              <span>Scroll to explore</span>
+              <span className="relative h-8 w-px overflow-hidden bg-white/30">
+                <span className="absolute inset-x-0 top-0 h-4 bg-porcelain transition-transform duration-500 group-hover:translate-y-4" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Lower Architectural Horizon Plane + Flush Availability Search Strip */}
+        <div className="relative z-20 mt-auto">
+          <div className="editorial-container pb-0">
+            <div className="hero-search-dock border-x border-limestone shadow-floating">
+              <SearchBar />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Editorial Story & Pillars */}
-      <section className="border-b border-stoneborder bg-alabaster py-20 lg:py-28">
+      {/* ============================================================
+          CHAPTER 01: ARCHITECTURE & QUIET LIGHT
+         ============================================================ */}
+      <section
+        id="chapter-01"
+        className="border-b border-limestone bg-porcelain py-24 lg:py-32"
+      >
         <div className="editorial-container">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-6">
-              <p className="editorial-eyebrow">The Residence</p>
-              <h2 className="mt-3 font-serif text-3xl leading-tight text-espresso sm:text-4xl lg:text-[42px]">
-                A sanctuary shaped around stillness rather than spectacle.
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center lg:gap-16">
+            {/* Left Vertical Editorial Frame */}
+            <div className="lg:col-span-5">
+              <div className="chapter-01-media overflow-hidden">
+                <RoomImage
+                  src="/images/room-single-courtyard.png"
+                  alt="Quiet walled courtyard architecture bathed in soft daylight at Aurelia Grand"
+                  aspectClassName="aspect-[4/5]"
+                />
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-limestone pt-2.5 text-[10px] uppercase tracking-[0.2em] text-slateink">
+                <span>Plate 01</span>
+                <span>Courtyard Light Study</span>
+              </div>
+            </div>
+
+            {/* Right Spacious Editorial Copy */}
+            <div className="space-y-8 lg:col-span-6 lg:col-start-7">
+              <div className="chapter-01-reveal">
+                <p className="editorial-eyebrow">01 / Architecture &amp; Quiet Light</p>
+                <h2 className="mt-4 font-serif text-4xl leading-[1.06] text-ocean sm:text-5xl lg:text-[58px]">
+                  Spaces built around shadow, limestone, and open water.
+                </h2>
+              </div>
+
+              <p className="chapter-01-reveal max-w-xl text-sm leading-[1.9] text-slateink sm:text-base">
+                Every wing at Aurelia Grand keeps to calm proportions: pale plaster walls,
+                brushed bronze hardware, woven linen, and shaded terraces that soften
+                afternoon glare. Reservations run directly from live room availability with
+                transparent nightly pricing and protected reference codes.
+              </p>
+
+              <dl className="chapter-01-reveal grid grid-cols-1 gap-6 border-t border-limestone pt-8 sm:grid-cols-2">
+                <div>
+                  <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-terracotta-text">
+                    Design Discipline
+                  </dt>
+                  <dd className="mt-1.5 font-serif text-2xl text-ocean">
+                    Restrained Materiality
+                  </dd>
+                  <dd className="mt-1 text-xs leading-relaxed text-slateink">
+                    Travertine stone, pale oak, and quiet courtyard acoustics.
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-terracotta-text">
+                    Direct Reservations
+                  </dt>
+                  <dd className="mt-1.5 font-serif text-2xl text-ocean">
+                    Verified Availability
+                  </dd>
+                  <dd className="mt-1 text-xs leading-relaxed text-slateink">
+                    Server-calculated rates and database protection against overlap.
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="chapter-01-reveal pt-2">
+                <MagneticButton>
+                  <Link to="/rooms" className="btn-secondary">
+                    Browse All Residences
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </MagneticButton>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================
+          CHAPTER 02: THE RESIDENCES (Pinned Horizontal Gallery on lg+)
+         ============================================================ */}
+      <section
+        id="residences"
+        ref={gallerySectionRef}
+        className="overflow-hidden border-b border-limestone bg-chalk py-20 lg:flex lg:min-h-[100svh] lg:flex-col lg:justify-center lg:py-16"
+      >
+        <div className="editorial-container">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="editorial-eyebrow">02 / The Residences</p>
+              <h2 className="mt-3 font-serif text-4xl leading-[1.04] text-ocean sm:text-5xl lg:text-[54px]">
+                Suites &amp; Rooms
               </h2>
             </div>
-            <div className="lg:col-span-5 lg:col-start-8">
-              <p className="text-sm leading-[1.85] text-mutedstone sm:text-base">
-                Every stay at Aurelia Grand begins with proportion, natural daylight, and
-                thoughtful restraint. Reserve directly for real-time availability, instant
-                confirmation codes, and seamless reservation management.
+
+            <div className="flex items-center gap-4">
+              {!loading && rooms.length > 1 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleGalleryStep(-1)}
+                    aria-label="Previous residence"
+                    className="inline-flex h-10 w-10 items-center justify-center border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
+                  >
+                    <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGalleryStep(1)}
+                    aria-label="Next residence"
+                    className="inline-flex h-10 w-10 items-center justify-center border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
+                  >
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+              )}
+
+              <Link
+                to="/rooms"
+                className="group inline-flex items-center gap-2 border-b border-ocean/40 pb-1 text-[10px] font-medium uppercase tracking-[0.2em] text-ocean transition-colors hover:border-terracotta hover:text-terracotta-text"
+              >
+                View Index
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Scrubbed Horizontal Progress Hairline */}
+          <div className="mt-8 hidden h-px w-full bg-limestone lg:block">
+            <div
+              ref={galleryProgressRef}
+              className="h-full w-full origin-left bg-terracotta"
+              style={{ transform: 'scaleX(0)' }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-10">
+          {loading ? (
+            <div className="editorial-container grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="space-y-4">
+                  <div className="aspect-[16/10] animate-pulse bg-sand" />
+                  <div className="h-4 w-24 animate-pulse bg-sand" />
+                  <div className="h-7 w-2/3 animate-pulse bg-sand" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="editorial-container">
+              <ErrorBanner
+                title="Residences unavailable"
+                message={error}
+                onRetry={loadRooms}
+              />
+            </div>
+          ) : rooms.length === 0 ? (
+            <div className="editorial-container">
+              <p className="border border-limestone bg-porcelain px-6 py-12 text-center text-sm text-slateink">
+                No accommodations are currently open for booking. Please check back shortly.
               </p>
             </div>
-          </div>
-
-          <div className="mt-16 grid grid-cols-1 gap-10 border-t border-stoneborder pt-12 md:grid-cols-3">
-            {PILLARS.map(({ icon: Icon, title, description }) => (
-              <div key={title} className="space-y-3.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-sm border border-brass/50 bg-white text-brass-text">
-                  <Icon className="h-4 w-4" strokeWidth={1.6} />
+          ) : (
+            <>
+              {/* Desktop GSAP Horizontal Track */}
+              <div className="hidden overflow-hidden lg:block">
+                <div className="editorial-container">
+                  <div
+                    ref={galleryTrackRef}
+                    className="flex w-max items-stretch gap-10 pr-16 will-change-transform"
+                  >
+                    {rooms.map((room, index) => (
+                      <div key={room.id} className="w-[460px] shrink-0 xl:w-[520px]">
+                        <RoomCard room={room} index={index} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <h3 className="font-serif text-xl text-espresso">{title}</h3>
-                <p className="text-sm leading-relaxed text-mutedstone">{description}</p>
               </div>
-            ))}
-          </div>
+
+              {/* Tablet / Mobile CSS Scroll-Snap Carousel */}
+              <div
+                ref={mobileCarouselRef}
+                className="no-scrollbar flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 sm:px-8 lg:hidden"
+              >
+                {rooms.map((room, index) => (
+                  <div
+                    key={room.id}
+                    className="w-[84vw] max-w-[420px] shrink-0 snap-start"
+                  >
+                    <RoomCard room={room} index={index} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      {/* Featured Rooms (Live API Data) */}
-      <section className="bg-white py-20 lg:py-28">
+      {/* ============================================================
+          CHAPTER 03: LIFE AT AURELIA (Interactive Experience Switcher)
+         ============================================================ */}
+      <section
+        id="experiences"
+        className="border-b border-limestone bg-sand/40 py-24 lg:py-32"
+      >
         <div className="editorial-container">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="editorial-eyebrow">Signature Collection</p>
-              <h2 className="mt-2.5 font-serif text-3xl text-espresso sm:text-4xl">
-                Featured Rooms &amp; Suites
+              <p className="editorial-eyebrow">03 / Life at Aurelia</p>
+              <h2 className="mt-3 font-serif text-4xl leading-[1.06] text-ocean sm:text-5xl">
+                Quiet rhythms through the day.
               </h2>
             </div>
-            <Link
-              to="/rooms"
-              className="group inline-flex items-center gap-2 border-b border-espresso/30 pb-1 text-xs font-medium uppercase tracking-[0.18em] text-espresso transition-colors hover:border-brass hover:text-brass-text"
+
+            <div
+              role="tablist"
+              aria-label="Sanctuary experiences"
+              className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-limestone pb-1 sm:gap-8"
             >
-              View All Accommodations
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </Link>
+              {EXPERIENCES.map((item) => {
+                const isActive = item.id === activeExpId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveExpId(item.id)}
+                    className={`relative shrink-0 pb-3 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
+                      isActive ? 'text-ocean' : 'text-slateink hover:text-ocean'
+                    }`}
+                  >
+                    <span className="mr-2 font-mono text-[10px] text-terracotta-text">
+                      {item.index}
+                    </span>
+                    {item.label}
+                    {isActive && (
+                      <motion.span
+                        layoutId="exp-tab"
+                        transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                        className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-ocean"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="mt-12">
-            {loading ? (
-              <RoomGridSkeleton count={3} />
-            ) : error ? (
-              <ErrorBanner
-                title="Featured rooms unavailable"
-                message={error}
-                onRetry={loadFeatured}
-              />
-            ) : rooms.length === 0 ? (
-              <p className="rounded-sm border border-stoneborder bg-alabaster px-6 py-12 text-center text-sm text-mutedstone">
-                No accommodations are currently open for booking. Please check back shortly.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-                {rooms.map((room) => (
-                  <RoomCard key={room.id} room={room} />
-                ))}
-              </div>
-            )}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeExp.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-14"
+              >
+                <div className="lg:col-span-7">
+                  <RoomImage
+                    src={activeExp.image}
+                    alt={`${activeExp.label} at Aurelia Grand Hotel`}
+                    aspectClassName="aspect-[16/10]"
+                  />
+                </div>
+
+                <div className="space-y-6 lg:col-span-5">
+                  <p className="font-mono text-xs uppercase tracking-[0.22em] text-terracotta-text">
+                    Chapter {activeExp.index}
+                  </p>
+                  <h3 className="font-serif text-4xl leading-[1.08] text-ocean sm:text-[44px]">
+                    {activeExp.title}
+                  </h3>
+                  <p className="text-sm leading-[1.9] text-slateink sm:text-base">
+                    {activeExp.description}
+                  </p>
+                  <div className="border-t border-limestone pt-5 text-xs uppercase tracking-[0.18em] text-ocean">
+                    {activeExp.detail}
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </section>
 
-      {/* Hospitality Details & Location Band */}
-      <section className="border-t border-stoneborder bg-alabaster py-20 lg:py-24">
+      {/* ============================================================
+          CHAPTER 04: ARRIVAL & PRIVATE RESERVATIONS CLOSING BAND
+         ============================================================ */}
+      <section
+        id="closing-band"
+        className="bg-ocean-deep py-24 text-porcelain lg:py-32"
+      >
         <div className="editorial-container">
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-6 lg:col-span-6">
-              <p className="editorial-eyebrow">Visit &amp; Concierge</p>
-              <h2 className="font-serif text-3xl leading-tight text-espresso sm:text-4xl">
-                In the quiet heart of Belvedere Terrace.
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
+            <div className="space-y-6 lg:col-span-7">
+              <p className="closing-reveal text-[11px] font-medium uppercase tracking-[0.24em] text-bronze">
+                04 / Arrival &amp; Reservations
+              </p>
+              <h2 className="closing-reveal font-serif text-4xl leading-[1.02] text-porcelain sm:text-6xl lg:text-[66px]">
+                Plan your stay directly with the house.
               </h2>
-              <p className="max-w-lg text-sm leading-[1.85] text-mutedstone sm:text-base">
-                Steps from botanical gardens, gallery courtyards, and waterfront promenades,
-                Aurelia Grand welcomes guests around the clock with seamless digital check-in
-                coordination and bespoke local itineraries.
+              <p className="closing-reveal max-w-xl text-sm leading-[1.85] text-porcelain/78 sm:text-base">
+                Inspect live availability, print your official reservation folio, or
+                retrieve an existing stay anytime using your reference code and email.
               </p>
 
-              <div className="grid grid-cols-1 gap-6 border-t border-stoneborder pt-6 sm:grid-cols-2">
-                <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-mutedstone">
-                      Address
-                    </p>
-                    <p className="mt-1 text-sm text-espresso">
-                      248 Belvedere Terrace, Geneva Quarter
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-mutedstone">
-                      Check-In / Check-Out
-                    </p>
-                    <p className="mt-1 text-sm text-espresso tabular-nums">
-                      3:00 PM / 11:00 AM
-                    </p>
-                  </div>
-                </div>
+              <div className="closing-reveal flex flex-wrap items-center gap-8 border-t border-porcelain/15 pt-7 text-xs text-porcelain/80">
+                <span className="inline-flex items-center gap-2.5">
+                  <MapPin className="h-4 w-4 text-bronze" strokeWidth={1.5} />
+                  Harbor Pavilion, Coastal Promenade
+                </span>
+                <span className="inline-flex items-center gap-2.5 tabular-nums">
+                  <Clock className="h-4 w-4 text-bronze" strokeWidth={1.5} />
+                  Check-in 3:00 PM &middot; Check-out 11:00 AM
+                </span>
               </div>
             </div>
 
-            <div className="lg:col-span-5 lg:col-start-8">
-              <div className="rounded-sm border border-stoneborder bg-white p-8 sm:p-10 shadow-card">
-                <p className="editorial-eyebrow">Direct Booking</p>
-                <h3 className="mt-2 font-serif text-2xl text-espresso">
-                  Already have a reservation?
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-mutedstone">
-                  Retrieve your printable receipt or manage your stay using your reference
-                  code and email — or sign in to view all bookings tied to your account.
-                </p>
-                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                  <Link to="/bookings" className="btn-primary flex-1">
-                    Manage My Stay
-                  </Link>
-                  <Link to="/rooms" className="btn-secondary flex-1">
-                    Browse Rooms
-                  </Link>
-                </div>
-              </div>
+            <div className="closing-reveal flex flex-col gap-3 sm:flex-row lg:col-span-4 lg:col-start-9 lg:flex-col">
+              <MagneticButton className="w-full">
+                <Link
+                  to="/rooms"
+                  className="inline-flex w-full items-center justify-center gap-2 bg-porcelain px-7 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-ocean transition-colors duration-300 hover:bg-terracotta hover:text-porcelain"
+                >
+                  Explore Residences
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </MagneticButton>
+              <Link
+                to="/bookings"
+                className="inline-flex w-full items-center justify-center border border-porcelain/35 px-7 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:border-porcelain hover:bg-porcelain/10"
+              >
+                Find My Reservation
+              </Link>
             </div>
           </div>
         </div>
