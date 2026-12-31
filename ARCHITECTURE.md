@@ -50,7 +50,7 @@ hotelbooking/
 │   │   ├── modules/bookings/{bookings.schema,bookings.repo,bookings.service,bookings.routes}.ts
 │   │   ├── modules/auth/*           # P2 conditional
 │   │   ├── modules/admin/*          # P2 conditional
-│   │   └── utils/{dates,reference,httpError,emailMask}.ts
+│   │   └── utils/{dates,reference,httpError,tokens,sql}.ts
 │   └── tests/                       # Agent 04
 │       └── api.test.ts
 ├── frontend/                        # Agent 03
@@ -194,7 +194,7 @@ export interface Booking {
   roomType: RoomType;
   roomImageUrl: string;
   customerName: string;
-  customerEmail: string;      // masked in public list; full on POST / exact ref lookup / admin
+  customerEmail: string;      // returned only on authorized endpoints (never public)
   checkInDate: string;        // "YYYY-MM-DD"
   checkOutDate: string;       // "YYYY-MM-DD"
   guests: number;
@@ -235,7 +235,7 @@ export interface Booking {
 #### Protected Booking & Management Endpoints
 | Method & Path | Required Access | Response |
 |---|---|---|
-| `GET /api/bookings/mine` | Authenticated user (`guest` or `admin`) | `200 { data: Booking[], meta: { count } }` (where `user_id = me.id OR LOWER(customer_email) = LOWER(me.email)`) · `401` |
+| `GET /api/bookings/mine` | Authenticated user (`guest` or `admin`) | `200 { data: Booking[], meta: { count } }` (strictly `user_id = me.id` — never unverified email matching) · `401` |
 | `GET /api/bookings` | **Admin only** (`?search=&email=&status=`) | `200 { data: Booking[], meta: { count } }` (all saved bookings with assignment fields) · `401` · `403` |
 | `GET /api/bookings/:idOrRef` | `admin` OR booking owner OR matching `X-Booking-Token` | `200 { data: Booking }` · `401` (no creds) · `403` (wrong owner/token) · `404` |
 | `PATCH /api/bookings/:idOrRef/cancel` | `admin` OR booking owner OR matching `X-Booking-Token` | `200 { data: Booking }` · `401` · `403` · `404` · `409 ALREADY_CANCELLED` |
