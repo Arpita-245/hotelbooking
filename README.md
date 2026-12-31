@@ -1,5 +1,8 @@
 # Aurelia Grand Hotel — Hotel Booking Management System
 
+**Repository:** [https://github.com/Arpita-245/hotelbooking](https://github.com/Arpita-245/hotelbooking)  
+**Deployment:** Local setup only (no external deployment URL yet — see [Deployment Notes](#deployment-notes)).
+
 A full-stack hotel reservation and inventory management application built with **React**, **TypeScript**, **Node.js / Express**, and **PostgreSQL 16**. Designed around strict database-level double-booking prevention, server-side pricing integrity, zero-PII public endpoints, and an editorial luxury hospitality UI.
 
 ---
@@ -23,7 +26,7 @@ A full-stack hotel reservation and inventory management application built with *
 - ✅ Human-readable booking reference codes (`AGH-YYYY-XXXXXX`) + case-insensitive guest lookup
 - ✅ Role-based authentication (`HttpOnly` JWT cookie + Bearer fallback) & scoped guest `X-Booking-Token` receipts
 - ✅ Admin KPI dashboard (`GET /api/admin/stats`) + room inventory CRUD with safe `ON DELETE RESTRICT` handling
-- ✅ Isolated Vitest + Supertest integration test suite (`16/16` passing against `hotel_booking_test`)
+- ✅ Isolated Vitest + Supertest integration test suite (`20/20` passing against `hotel_booking_test`)
 
 ---
 
@@ -31,7 +34,7 @@ A full-stack hotel reservation and inventory management application built with *
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router v6, `lucide-react`, GSAP + ScrollTrigger, Framer Motion, Lenis, WebP `<picture>`, CSS-mask adaptive brand assets |
+| **Frontend** | React 18, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router v6, `lucide-react`, GSAP + ScrollTrigger, Framer Motion, Lenis, WebP `<picture>`, stacked transparent PNG brand assets |
 | **Backend** | Node.js 20, Express 4, TypeScript (strict), Zod, `pg` (100% parameterized SQL), `helmet`, `cors`, `express-rate-limit`, `dotenv` |
 | **Auth & Security** | `jsonwebtoken` (`HS256`), `bcryptjs` (cost 12), `cookie-parser` (`HttpOnly` cookie + Bearer header), scoped `X-Booking-Token` |
 | **Database** | PostgreSQL 16 + `btree_gist` extension |
@@ -216,18 +219,27 @@ All responses use camelCase JSON envelopes:
 
 ---
 
+### Viewing the Protected Admin / Booking Management Console
+
+To protect customer PII, `GET /api/bookings` and `/admin` require an authenticated administrator session:
+1. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your local `backend/.env` (never committed to Git).
+2. Run `npm run db:setup` inside `backend/` to upsert that administrator account with `bcryptjs` (cost 12).
+3. Open `http://localhost:5173/login`, sign in with those credentials, and you will be redirected to `/admin` (showing KPIs, all saved bookings with ID/guest/room/dates/total/status, search & filters, cancellation, and room inventory CRUD).
+
+---
+
 ## Screenshots
 
 | View | Preview |
 |---|---|
-| Home (Desktop) | ![Home Desktop](docs/screenshots/01-home-desktop.png) |
-| Rooms Catalog (Filtered) | ![Rooms Filtered](docs/screenshots/02-rooms-filtered.png) |
+| Home (Desktop Hero) | ![Home Desktop](docs/screenshots/01-home-desktop.png) |
+| Rooms & Suites Filtered (`Deluxe`) | ![Rooms Filtered](docs/screenshots/02-rooms-filtered.png) |
 | Room Detail & Occupied Ranges | ![Room Detail](docs/screenshots/03-room-detail.png) |
 | Booking Form & Live Estimate | ![Booking Form](docs/screenshots/04-booking-form.png) |
-| Confirmation Receipt | ![Confirmation Receipt](docs/screenshots/05-confirmation.png) |
-| Admin Management Console | ![Admin Management](docs/screenshots/06-admin-management.png) |
-| Home (Mobile) | ![Home Mobile](docs/screenshots/07-home-mobile.png) |
-| Floating Header Capsule & Editorial Chapter | ![Scrolled Header Capsule](docs/screenshots/08-scrolled-capsule.png) |
+| Confirmed Reservation Folio (`/confirmation/:ref`) | ![Confirmed Reservation Folio](docs/screenshots/05-confirmation.png) |
+| Protected Staff Console Gate (`/admin`) | ![Protected Admin Gate](docs/screenshots/06-admin-management.png) |
+| Home (Mobile `390×844`) | ![Home Mobile](docs/screenshots/07-home-mobile.png) |
+| Flush Header + Center Capsule & 3-Up Residences | ![Scrolled Header Capsule](docs/screenshots/08-scrolled-capsule.png) |
 
 ---
 
@@ -237,7 +249,7 @@ All responses use camelCase JSON envelopes:
 2. **Defense-in-depth pricing & validation:** Walk through how Zod blocks bad calendar dates, INT4 overflow, and boolean coercion at the boundary, while the booking transaction reads `rooms.price_per_night` directly from PostgreSQL and snapshots it with integer-cent math—never trusting client totals.
 3. **Practical privacy & authorization:** Describe why public endpoints expose zero PII, why anonymous guests receive a scoped `X-Booking-Token` for receipt/cancel actions, and why account ownership matches `user_id` strictly rather than email strings to stop unverified email takeover.
 4. **Clean relational modeling:** Highlight `ON DELETE RESTRICT` on `rooms` (preserving booking history via soft availability toggles), the stored generated `nights` column, and `updated_at` triggers keeping timestamps consistent.
-5. **Test discipline:** Point to `backend/tests/api.test.ts`—16 real-PostgreSQL integration tests including a 5-way `Promise.all` concurrency race test, back-to-back stays, spoofing checks, RBAC/takeover regression tests, and a safety guard preventing accidental truncation of non-test DBs.
+5. **Test discipline:** Point to `backend/tests/api.test.ts`—20 real-PostgreSQL integration tests including a 5-way `Promise.all` concurrency race test, back-to-back stays, spoofing checks, RBAC/takeover regression tests, null-byte/query-array/bcrypt/JWT/payload hardening checks, and a safety guard preventing accidental truncation of non-test DBs.
 
 ---
 
