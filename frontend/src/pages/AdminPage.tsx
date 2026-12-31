@@ -4,36 +4,57 @@ import { motion } from 'framer-motion';
 import {
   BedDouble,
   CalendarCheck2,
-  Edit3,
+  Download,
+  ExternalLink,
+  History,
   Lock,
+  LogIn,
+  LogOut,
+  Pencil,
   Plus,
+  Power,
   Search,
   ShieldAlert,
-  ToggleLeft,
-  ToggleRight,
   Trash2,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { PageLoader, TableSkeleton } from '../components/LoadingSkeleton';
+import { ModifyBookingModal } from '../components/ModifyBookingModal';
 import { RoomFormModal } from '../components/RoomFormModal';
 import { RoomImage } from '../components/RoomImage';
 import { AvailabilityBadge, StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
-import { formatDateRange, formatShortDate } from '../lib/dates';
+import { formatDateRange, formatTimestamp } from '../lib/dates';
 import { formatCurrency, formatCurrencyExact, pluralize } from '../lib/format';
 import type {
+  AdminCustomer,
   AdminStats,
+  AuditLogEntry,
   Booking,
   BookingStatus,
   Room,
   UpsertRoomPayload,
 } from '../types/api';
 
-type AdminTab = 'bookings' | 'rooms';
+type AdminTab = 'bookings' | 'rooms' | 'customers' | 'audit';
+type SortField = 'createdAt' | 'checkInDate' | 'totalAmount' | 'status';
+
+const VALID_BOOKING_STATUSES: readonly BookingStatus[] = [
+  'confirmed',
+  'checked_in',
+  'checked_out',
+  'cancelled',
+];
+
+function parseStatusFilter(value: string): BookingStatus | '' {
+  return VALID_BOOKING_STATUSES.includes(value as BookingStatus) ? (value as BookingStatus) : '';
+}
 
 export function AdminPage() {
   const { user, loading: authLoading } = useAuth();
@@ -41,7 +62,13 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
   const [stats, setStats] = useState<AdminStats | null>(null);
 
+  // Bookings state (server-side search, filter, sort, pagination)
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingsTotal, setBookingsTotal] = useState(0);
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const [bookingsTotalPages, setBookingsTotalPages] = useState(1);
+  const [sortBy, setSortBy] = useState<SortField>('createdAt');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingsError, setBookingsError] = useState<string | null>(null);
   const bookingsReqRef = useRef(0);
@@ -50,18 +77,41 @@ export function AdminPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('');
 
+  // Rooms state
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
   const [roomsError, setRoomsError] = useState<string | null>(null);
   const roomsReqRef = useRef(0);
   const roomsAbortRef = useRef<AbortController | null>(null);
-  const successTimerRef = useRef<number | null>(null);
 
+  // Customers state
+  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
+  const [customersTotal, setCustomersTotal] = useState(0);
+  const [customersPage, setCustomersPage] = useState(1);
+  const [customersTotalPages, setCustomersTotalPages] = useState(1);
+  const [customersSearch, setCustomersSearch] = useState('');
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customersError, setCustomersError] = useState<string | null>(null);
+
+  // Audit logs state
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [auditEntityFilter, setAuditEntityFilter] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+
+  // Feedback & modals
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const successTimerRef = useRef<number | null>(null);
 
+  const [modifyTarget, setModifyTarget] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [transitioningId, setTransitioningId] = useState<number | null>(null);
 
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
@@ -71,12 +121,34 @@ export function AdminPage() {
   const [deleteTarget, setDeleteTarget] = useState<Room | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const isAdmin = user?.role === 'admin';
+
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(searchTerm), 260);
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setBookingsPage(1);
+    }, 260);
     return () => window.clearTimeout(timer);
   }, [searchTerm]);
 
-  const isAdmin = user?.role === 'admin';
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashSuccess = (message: string) => {
+    setActionSuccess(message);
+    if (successTimerRef.current !== null) {
+      window.clearTimeout(successTimerRef.current);
+    }
+    successTimerRef.current = window.setTimeout(() => {
+      setActionSuccess((prev) => (prev === message ? null : prev));
+      successTimerRef.current = null;
+    }, 4500);
+  };
 
   const loadStats = useCallback(async () => {
     if (!isAdmin) return;
@@ -84,7 +156,7 @@ export function AdminPage() {
       const res = await api.getAdminStats();
       setStats(res.data);
     } catch {
-      // Non-fatal; tabs surface primary errors
+      // Non-fatal; primary tabs surface errors explicitly
     }
   }, [isAdmin]);
 
@@ -102,19 +174,23 @@ export function AdminPage() {
         {
           search: debouncedSearch || undefined,
           status: statusFilter || undefined,
+          sortBy,
+          sortDir,
+          page: bookingsPage,
+          limit: 15,
         },
         controller.signal,
       );
       if (reqId === bookingsReqRef.current) {
         setBookings(res.data);
+        setBookingsTotal(res.meta?.total ?? res.data.length);
+        setBookingsTotalPages(res.meta?.totalPages ?? 1);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (reqId === bookingsReqRef.current) {
         setBookingsError(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load hotel reservations.',
+          err instanceof ApiClientError ? err.message : 'Unable to load hotel reservations.',
         );
       }
     } finally {
@@ -122,7 +198,7 @@ export function AdminPage() {
         setBookingsLoading(false);
       }
     }
-  }, [isAdmin, debouncedSearch, statusFilter]);
+  }, [isAdmin, debouncedSearch, statusFilter, sortBy, sortDir, bookingsPage]);
 
   const loadRooms = useCallback(async () => {
     if (!isAdmin) return;
@@ -142,9 +218,7 @@ export function AdminPage() {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (reqId === roomsReqRef.current) {
         setRoomsError(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load room inventory.',
+          err instanceof ApiClientError ? err.message : 'Unable to load room inventory.',
         );
       }
     } finally {
@@ -153,6 +227,51 @@ export function AdminPage() {
       }
     }
   }, [isAdmin]);
+
+  const loadCustomers = useCallback(async () => {
+    if (!isAdmin) return;
+    setCustomersLoading(true);
+    setCustomersError(null);
+    try {
+      const res = await api.getCustomers({
+        search: customersSearch || undefined,
+        page: customersPage,
+        limit: 15,
+      });
+      setCustomers(res.data);
+      setCustomersTotal(res.meta?.total ?? res.data.length);
+      setCustomersTotalPages(res.meta?.totalPages ?? 1);
+    } catch (err) {
+      setCustomersError(
+        err instanceof ApiClientError ? err.message : 'Unable to load customers.',
+      );
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, [isAdmin, customersSearch, customersPage]);
+
+  const loadAuditLogs = useCallback(async () => {
+    if (!isAdmin) return;
+    setAuditLoading(true);
+    setAuditError(null);
+    try {
+      const res = await api.getAuditLogs({
+        entityType: auditEntityFilter || undefined,
+        search: auditSearch || undefined,
+        page: auditPage,
+        limit: 20,
+      });
+      setAuditLogs(res.data);
+      setAuditTotal(res.meta?.total ?? res.data.length);
+      setAuditTotalPages(res.meta?.totalPages ?? 1);
+    } catch (err) {
+      setAuditError(
+        err instanceof ApiClientError ? err.message : 'Unable to load audit logs.',
+      );
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [isAdmin, auditEntityFilter, auditSearch, auditPage]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -174,23 +293,34 @@ export function AdminPage() {
   }, [isAdmin, loadBookings]);
 
   useEffect(() => {
-    return () => {
-      if (successTimerRef.current !== null) {
-        window.clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
-
-  const flashSuccess = (message: string) => {
-    setActionSuccess(message);
-    if (successTimerRef.current !== null) {
-      window.clearTimeout(successTimerRef.current);
+    if (isAdmin && activeTab === 'customers') {
+      void loadCustomers();
     }
-    successTimerRef.current = window.setTimeout(() => {
-      setActionSuccess((prev) => (prev === message ? null : prev));
-      successTimerRef.current = null;
-    }, 4000);
-  };
+  }, [isAdmin, activeTab, loadCustomers]);
+
+  useEffect(() => {
+    if (isAdmin && activeTab === 'audit') {
+      void loadAuditLogs();
+    }
+  }, [isAdmin, activeTab, loadAuditLogs]);
+
+  // Real-time SSE sync for admin operations
+  useRealtimeEvents({
+    enabled: isAdmin,
+    adminStream: true,
+    onEvent: (eventType) => {
+      if (eventType === 'stats.changed' || eventType === 'bookings.changed') {
+        void loadStats();
+        void loadBookings();
+        if (activeTab === 'customers') void loadCustomers();
+      } else if (eventType === 'rooms.changed') {
+        void loadStats();
+        void loadRooms();
+      } else if (eventType === 'audit.changed' && activeTab === 'audit') {
+        void loadAuditLogs();
+      }
+    },
+  });
 
   const handleCancelBooking = async () => {
     if (!cancelTarget) return;
@@ -203,12 +333,40 @@ export function AdminPage() {
       setCancelTarget(null);
       void loadStats();
     } catch (err) {
-      setActionError(
-        err instanceof ApiClientError ? err.message : 'Unable to cancel booking.',
-      );
+      setActionError(err instanceof ApiClientError ? err.message : 'Unable to cancel booking.');
       setCancelTarget(null);
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handleCheckIn = async (booking: Booking) => {
+    setTransitioningId(booking.id);
+    setActionError(null);
+    try {
+      const res = await api.checkInBooking(booking.id);
+      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
+      flashSuccess(`Guest checked in for ${res.data.referenceCode}.`);
+      void loadStats();
+    } catch (err) {
+      setActionError(err instanceof ApiClientError ? err.message : 'Unable to check in guest.');
+    } finally {
+      setTransitioningId(null);
+    }
+  };
+
+  const handleCheckOut = async (booking: Booking) => {
+    setTransitioningId(booking.id);
+    setActionError(null);
+    try {
+      const res = await api.checkOutBooking(booking.id);
+      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
+      flashSuccess(`Guest checked out for ${res.data.referenceCode}. Dates released.`);
+      void loadStats();
+    } catch (err) {
+      setActionError(err instanceof ApiClientError ? err.message : 'Unable to check out guest.');
+    } finally {
+      setTransitioningId(null);
     }
   };
 
@@ -256,9 +414,7 @@ export function AdminPage() {
       void loadStats();
     } catch (err) {
       setActionError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Unable to update room availability.',
+        err instanceof ApiClientError ? err.message : 'Unable to update room status.',
       );
     }
   };
@@ -296,7 +452,7 @@ export function AdminPage() {
       <div className="subpage-shell editorial-container">
         <div className="mx-auto max-w-lg border border-limestone bg-chalk p-7 text-center shadow-card sm:p-9">
           <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-bronze/70 bg-porcelain text-ocean">
-            <Lock className="h-5 w-5" strokeWidth={1.5} />
+            <Lock className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="editorial-eyebrow">Protected Console</p>
           <h1 className="mt-2 font-serif text-4xl text-ocean">Staff Sign In Required</h1>
@@ -322,7 +478,7 @@ export function AdminPage() {
       <div className="subpage-shell editorial-container">
         <div className="mx-auto max-w-lg border border-limestone bg-chalk p-7 text-center shadow-card sm:p-9">
           <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-cancelled-ink/30 bg-cancelled-bg text-cancelled-ink">
-            <ShieldAlert className="h-5 w-5" strokeWidth={1.5} />
+            <ShieldAlert className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="editorial-eyebrow">Access Restricted</p>
           <h1 className="mt-2 font-serif text-4xl text-ocean">Administrator Only</h1>
@@ -343,6 +499,11 @@ export function AdminPage() {
     );
   }
 
+  const exportUrl = api.getBookingsExportUrl({
+    search: debouncedSearch || undefined,
+    status: statusFilter || undefined,
+  });
+
   return (
     <div className="subpage-shell">
       <div className="editorial-container space-y-8">
@@ -353,23 +514,34 @@ export function AdminPage() {
               Management Console
             </h1>
             <p className="mt-2 text-sm text-slateink">
-              Monitor guest reservations, confirmed revenue, and residence availability.
+              Live PostgreSQL reservations, check-in/out lifecycle, customer records, and audit trail.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingRoom(null);
-              setRoomSaveError(null);
-              setActiveTab('rooms');
-              setRoomModalOpen(true);
-            }}
-            className="btn-primary self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            Add Residence
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="/api/docs"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-secondary px-4 py-2.5"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              API Docs
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRoom(null);
+                setRoomSaveError(null);
+                setActiveTab('rooms');
+                setRoomModalOpen(true);
+              }}
+              className="btn-primary"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add Residence
+            </button>
+          </div>
         </header>
 
         {actionSuccess && (
@@ -380,22 +552,24 @@ export function AdminPage() {
             {actionSuccess}
           </div>
         )}
-        {actionError && (
-          <ErrorBanner title="Action could not be completed" message={actionError} />
-        )}
+        {actionError && <ErrorBanner title="Action could not be completed" message={actionError} />}
 
-        {/* Restrained Architectural KPI Strip (clean grid separators across all breakpoints) */}
+        {/* Live PostgreSQL KPI Strip */}
         <section
           aria-label="Property metrics"
-          className="grid grid-cols-2 gap-px border border-limestone bg-limestone sm:grid-cols-3 lg:grid-cols-5"
+          className="grid grid-cols-2 gap-px border border-limestone bg-limestone sm:grid-cols-3 lg:grid-cols-6"
         >
           {[
-            { label: 'Total Rooms', value: stats ? String(stats.totalRooms) : '-' },
-            { label: 'Available', value: stats ? String(stats.availableRooms) : '-' },
+            { label: 'Total Rooms', value: stats ? `${stats.availableRooms}/${stats.totalRooms}` : '-' },
+            { label: 'Occupied Now', value: stats ? String(stats.occupiedRooms) : '-' },
             { label: 'Confirmed', value: stats ? String(stats.confirmedBookings) : '-' },
-            { label: 'Cancelled', value: stats ? String(stats.cancelledBookings) : '-' },
             {
-              label: 'Confirmed Revenue',
+              label: 'Cancelled',
+              value: stats ? `${stats.cancelledBookings} (${stats.cancellationRate}%)` : '-',
+            },
+            { label: 'Customers', value: stats ? String(stats.totalCustomers) : '-' },
+            {
+              label: 'Active Revenue',
               value: stats ? formatCurrency(stats.totalRevenue) : '-',
               ocean: true,
             },
@@ -415,365 +589,385 @@ export function AdminPage() {
               >
                 {metric.label}
               </p>
-              <p className="mt-2 font-serif text-3xl leading-none lining-nums tabular-nums sm:text-4xl">
+              <p className="mt-2 font-serif text-2xl leading-none lining-nums tabular-nums sm:text-3xl">
                 {metric.value}
               </p>
             </div>
           ))}
         </section>
 
-        {/* Scrollable Tabs on Narrow Mobile */}
+        {/* Recent Reservations Live Snapshot */}
+        {stats && stats.recentBookings.length > 0 && (
+          <section aria-label="Recent reservations" className="border border-limestone bg-chalk p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-serif text-2xl text-ocean">Recent Reservations</h2>
+              <span className="text-[11px] uppercase tracking-[0.14em] text-slateink tabular-nums">
+                {stats.checkedInBookings} checked in &middot; {stats.checkedOutBookings} checked out
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+              {stats.recentBookings.map((recent) => (
+                <Link
+                  key={recent.id}
+                  to={`/confirmation/${encodeURIComponent(recent.referenceCode)}`}
+                  state={{ booking: recent }}
+                  className="border border-limestone bg-porcelain p-3 transition-colors hover:border-ocean"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-ocean tabular-nums">
+                      {recent.referenceCode}
+                    </span>
+                    <StatusBadge status={recent.status} className="px-1.5 py-0.5 text-[10px]" />
+                  </div>
+                  <p className="mt-1.5 truncate text-xs font-medium text-ocean">
+                    {recent.customerName}
+                  </p>
+                  <p className="truncate text-[11px] text-slateink">{recent.roomName}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Section Tabs */}
         <div
           role="tablist"
           aria-label="Management sections"
           className="no-scrollbar flex items-center gap-4 overflow-x-auto border-b border-limestone sm:gap-6"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'bookings'}
-            onClick={() => setActiveTab('bookings')}
-            className={`relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
-              activeTab === 'bookings' ? 'text-ocean' : 'text-slateink hover:text-ocean'
-            }`}
-          >
-            <CalendarCheck2 className="h-4 w-4 text-terracotta" strokeWidth={1.5} />
-            Bookings ({bookings.length})
-            {activeTab === 'bookings' && (
-              <motion.span
-                layoutId="admin-tab"
-                transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                className="absolute inset-x-0 -bottom-px h-[2px] bg-ocean"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'rooms'}
-            onClick={() => setActiveTab('rooms')}
-            className={`relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
-              activeTab === 'rooms' ? 'text-ocean' : 'text-slateink hover:text-ocean'
-            }`}
-          >
-            <BedDouble className="h-4 w-4 text-terracotta" strokeWidth={1.5} />
-            Rooms Inventory ({rooms.length})
-            {activeTab === 'rooms' && (
-              <motion.span
-                layoutId="admin-tab"
-                transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                className="absolute inset-x-0 -bottom-px h-[2px] bg-ocean"
-              />
-            )}
-          </button>
+          {(
+            [
+              { id: 'bookings', label: `Bookings (${stats?.totalBookings ?? bookingsTotal})`, icon: CalendarCheck2 },
+              { id: 'rooms', label: `Rooms (${rooms.length})`, icon: BedDouble },
+              { id: 'customers', label: `Customers (${stats?.totalCustomers ?? customersTotal})`, icon: Users },
+              { id: 'audit', label: `Audit Logs (${auditTotal || 'Live'})`, icon: History },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
+                  active ? 'text-ocean' : 'text-slateink hover:text-ocean'
+                }`}
+              >
+                <Icon className="h-4 w-4 text-terracotta" strokeWidth={1.5} aria-hidden="true" />
+                {tab.label}
+                {active && (
+                  <motion.span
+                    layoutId="admin-tab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                    className="absolute inset-x-0 -bottom-px h-[2px] bg-ocean"
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Bookings Panel */}
+        {/* BOOKINGS TAB */}
         {activeTab === 'bookings' && (
-          <section className="space-y-5" role="tabpanel" aria-label="All bookings">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="relative w-full max-w-md">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
-                />
-                <input
-                  type="search"
-                  aria-label="Search bookings by guest, email, reference, or room"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search reference, guest, email, or room..."
-                  className="editorial-input-underline pl-6"
-                />
+          <section role="tabpanel" aria-label="Bookings ledger" className="space-y-5">
+            <div className="flex flex-col gap-4 border border-limestone bg-chalk p-5 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1 sm:max-w-sm">
+                  <label htmlFor="admin-booking-search" className="editorial-label">
+                    Search Reservations
+                  </label>
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-bronze"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="admin-booking-search"
+                      type="search"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Reference, guest, email, or room"
+                      className="editorial-input-underline pl-6"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-booking-status" className="editorial-label">
+                    Status
+                  </label>
+                  <select
+                    id="admin-booking-status"
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(parseStatusFilter(e.target.value));
+                      setBookingsPage(1);
+                    }}
+                    className="editorial-input-underline min-w-[140px]"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="checked_in">Checked In</option>
+                    <option value="checked_out">Checked Out</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="admin-booking-sort" className="editorial-label">
+                    Sort By
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      id="admin-booking-sort"
+                      value={sortBy}
+                      onChange={(e) => {
+                        setSortBy(e.target.value as SortField);
+                        setBookingsPage(1);
+                      }}
+                      className="editorial-input-underline min-w-[130px]"
+                    >
+                      <option value="createdAt">Created</option>
+                      <option value="checkInDate">Check-In</option>
+                      <option value="totalAmount">Total</option>
+                      <option value="status">Status</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                      className="btn-sm border border-bronze/70 bg-porcelain text-ocean hover:border-ocean"
+                    >
+                      {sortDir.toUpperCase()}
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <label htmlFor="admin-status-filter" className="sr-only">
-                  Filter by status
-                </label>
-                <select
-                  id="admin-status-filter"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as BookingStatus | '')}
-                  className="editorial-input-underline w-auto min-w-[160px]"
-                >
-                  <option value="">All Statuses</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-              </div>
+              <a href={exportUrl} className="btn-secondary shrink-0 px-4 py-2.5">
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </a>
             </div>
 
             {bookingsLoading ? (
-              <TableSkeleton rows={6} />
+              <TableSkeleton rows={5} />
             ) : bookingsError ? (
               <ErrorBanner
                 title="Unable to load bookings"
                 message={bookingsError}
-                onRetry={() => void loadBookings()}
+                onRetry={loadBookings}
               />
             ) : bookings.length === 0 ? (
               <EmptyState
-                title="No bookings match your filters"
-                description="Clear the search term or select another booking status."
-                action={
-                  searchTerm || statusFilter ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchTerm('');
-                        setStatusFilter('');
-                      }}
-                      className="btn-secondary"
-                    >
-                      Clear filters
-                    </button>
-                  ) : undefined
-                }
+                title="No bookings match"
+                description="Try clearing your search or status filter."
               />
             ) : (
               <>
-                <div className="hidden overflow-x-auto border border-limestone bg-chalk lg:block">
-                  <table className="w-full min-w-[820px] border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-limestone bg-porcelain text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
-                        <th className="px-3 py-3">ID / Reference</th>
-                        <th className="px-3 py-3">Guest</th>
-                        <th className="px-3 py-3">Residence</th>
-                        <th className="px-3 py-3">Check-In / Out</th>
-                        <th className="px-3 py-3 text-center">Guests</th>
-                        <th className="px-3 py-3 text-center">Nights</th>
-                        <th className="px-3 py-3 text-right">Total</th>
-                        <th className="px-3 py-3">Status</th>
-                        <th className="px-3 py-3 text-right">Action</th>
+                <div className="overflow-x-auto border border-limestone bg-chalk">
+                  <table className="min-w-full divide-y divide-limestone text-left text-sm">
+                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                      <tr>
+                        <th scope="col" className="px-4 py-3">Reference</th>
+                        <th scope="col" className="px-4 py-3">Guest</th>
+                        <th scope="col" className="px-4 py-3">Residence</th>
+                        <th scope="col" className="px-4 py-3">Dates</th>
+                        <th scope="col" className="px-4 py-3">Total</th>
+                        <th scope="col" className="px-4 py-3">Status</th>
+                        <th scope="col" className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-limestone">
-                      {bookings.map((b) => (
-                        <tr key={b.id} className="transition-colors hover:bg-porcelain/70">
-                          <td className="px-3 py-3 align-top">
-                            <p className="font-mono text-xs font-medium text-ocean tabular-nums">
-                              {b.referenceCode}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slateink tabular-nums">
-                              ID #{b.id}
-                            </p>
-                          </td>
-                          <td className="px-3 py-3 align-top">
-                            <p className="font-medium text-ocean">{b.customerName}</p>
-                            <p className="mt-0.5 text-xs text-slateink">{b.customerEmail}</p>
-                          </td>
-                          <td className="px-3 py-3 align-top">
-                            <p className="font-medium text-ocean">{b.roomName}</p>
-                            <p className="mt-0.5 text-xs text-slateink">{b.roomType}</p>
-                          </td>
-                          <td className="px-3 py-3 align-top text-xs tabular-nums">
-                            <p className="font-medium text-ocean">
-                              {formatShortDate(b.checkInDate)}
-                            </p>
-                            <p className="mt-0.5 text-slateink">
-                              to {formatShortDate(b.checkOutDate)}
-                            </p>
-                          </td>
-                          <td className="px-3 py-3 text-center align-top tabular-nums">
-                            {b.guests}
-                          </td>
-                          <td className="px-3 py-3 text-center align-top tabular-nums">
-                            {b.nights}
-                          </td>
-                          <td className="px-3 py-3 text-right align-top font-medium text-ocean tabular-nums">
-                            {formatCurrencyExact(b.totalAmount)}
-                          </td>
-                          <td className="px-3 py-3 align-top">
-                            <StatusBadge status={b.status} />
-                          </td>
-                          <td className="px-3 py-3 text-right align-top">
-                            <div className="inline-flex items-center gap-2">
-                              <Link
-                                to={`/confirmation/${encodeURIComponent(b.referenceCode)}`}
-                                state={{ booking: b }}
-                                className="btn-sm border border-limestone text-ocean hover:border-ocean"
-                              >
-                                Folio
-                              </Link>
-                              {b.status === 'confirmed' && (
-                                <button
-                                  type="button"
-                                  onClick={() => setCancelTarget(b)}
-                                  className="btn-sm border border-cancelled-ink/30 text-cancelled-ink hover:bg-cancelled-bg"
+                      {bookings.map((b) => {
+                        const busy = transitioningId === b.id;
+                        return (
+                          <tr key={b.id} className="hover:bg-porcelain/70">
+                            <td className="px-4 py-3 font-mono text-xs text-ocean tabular-nums">
+                              <div>{b.referenceCode}</div>
+                              <div className="text-[10px] text-slateink">ID #{b.id}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-medium text-ocean">{b.customerName}</div>
+                              <div className="text-xs text-slateink">{b.customerEmail}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="text-ocean">{b.roomName}</div>
+                              <div className="text-xs text-slateink">{b.roomType}</div>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-slateink tabular-nums">
+                              <div>{formatDateRange(b.checkInDate, b.checkOutDate)}</div>
+                              <div>
+                                {pluralize(b.nights, 'night')} &middot; {pluralize(b.guests, 'guest')}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-serif text-lg text-ocean tabular-nums">
+                              {formatCurrencyExact(b.totalAmount)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusBadge status={b.status} />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <Link
+                                  to={`/confirmation/${encodeURIComponent(b.referenceCode)}`}
+                                  state={{ booking: b }}
+                                  aria-label={`View folio ${b.referenceCode}`}
+                                  className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean"
                                 >
-                                  <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                  Cancel
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                                  Folio
+                                </Link>
+                                {b.status === 'confirmed' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleCheckIn(b)}
+                                      aria-label={`Check in ${b.referenceCode}`}
+                                      className="btn-sm border border-ocean/40 bg-[#E6EEF4] text-ocean hover:bg-ocean hover:text-porcelain"
+                                    >
+                                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Check In
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => setModifyTarget(b)}
+                                      aria-label={`Modify ${b.referenceCode}`}
+                                      className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => setCancelTarget(b)}
+                                      aria-label={`Cancel ${b.referenceCode}`}
+                                      className="btn-sm border border-cancelled-ink/35 bg-chalk text-cancelled-ink hover:bg-cancelled-bg"
+                                    >
+                                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                  </>
+                                )}
+                                {b.status === 'checked_in' && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleCheckOut(b)}
+                                    aria-label={`Check out ${b.referenceCode}`}
+                                    className="btn-sm border border-confirmed-ink/40 bg-confirmed-bg text-confirmed-ink hover:bg-confirmed-ink hover:text-white"
+                                  >
+                                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Check Out
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
 
-                <div className="space-y-4 lg:hidden">
-                  {bookings.map((b) => (
-                    <article
-                      key={b.id}
-                      className="space-y-3 border border-limestone bg-chalk p-5"
+                {/* Pagination */}
+                <div className="flex items-center justify-between text-xs text-slateink tabular-nums">
+                  <span>
+                    Page {bookingsPage} of {bookingsTotalPages} ({bookingsTotal} total reservations)
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={bookingsPage <= 1}
+                      onClick={() => setBookingsPage((p) => Math.max(1, p - 1))}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean hover:border-ocean disabled:opacity-40"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-mono text-xs font-medium text-ocean tabular-nums">
-                            {b.referenceCode}
-                          </p>
-                          <p className="text-[11px] text-slateink tabular-nums">ID #{b.id}</p>
-                        </div>
-                        <StatusBadge status={b.status} />
-                      </div>
-                      <div>
-                        <p className="font-serif text-2xl text-ocean">{b.roomName}</p>
-                        <p className="text-xs text-slateink">{b.roomType}</p>
-                      </div>
-                      <dl className="grid grid-cols-2 gap-3 border-t border-limestone pt-3 text-xs">
-                        <div>
-                          <dt className="text-slateink">Guest</dt>
-                          <dd className="font-medium text-ocean">{b.customerName}</dd>
-                          <dd className="break-all text-slateink">{b.customerEmail}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-slateink">Dates</dt>
-                          <dd className="font-medium text-ocean tabular-nums">
-                            {formatDateRange(b.checkInDate, b.checkOutDate)}
-                          </dd>
-                          <dd className="text-slateink tabular-nums">
-                            {pluralize(b.nights, 'night')} &middot; {pluralize(b.guests, 'guest')}
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="flex items-center justify-between border-t border-limestone pt-3">
-                        <span className="font-serif text-2xl text-ocean lining-nums tabular-nums">
-                          {formatCurrencyExact(b.totalAmount)}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <Link
-                            to={`/confirmation/${encodeURIComponent(b.referenceCode)}`}
-                            state={{ booking: b }}
-                            className="btn-sm border border-ocean/30 text-ocean hover:bg-ocean hover:text-porcelain"
-                          >
-                            Folio
-                          </Link>
-                          {b.status === 'confirmed' && (
-                            <button
-                              type="button"
-                              onClick={() => setCancelTarget(b)}
-                              className="btn-sm border border-cancelled-ink/30 text-cancelled-ink hover:bg-cancelled-bg"
-                            >
-                              Cancel
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bookingsPage >= bookingsTotalPages}
+                      onClick={() => setBookingsPage((p) => p + 1)}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean hover:border-ocean disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
               </>
             )}
           </section>
         )}
 
-        {/* Rooms Panel */}
+        {/* ROOMS TAB */}
         {activeTab === 'rooms' && (
-          <section className="space-y-5" role="tabpanel" aria-label="Rooms inventory">
+          <section role="tabpanel" aria-label="Rooms inventory" className="space-y-5">
             {roomsLoading ? (
-              <TableSkeleton rows={5} />
+              <TableSkeleton rows={4} />
             ) : roomsError ? (
-              <ErrorBanner
-                title="Unable to load rooms"
-                message={roomsError}
-                onRetry={() => void loadRooms()}
-              />
+              <ErrorBanner title="Unable to load rooms" message={roomsError} onRetry={loadRooms} />
             ) : rooms.length === 0 ? (
-              <EmptyState
-                title="No rooms configured"
-                description="Add your first residence to begin accepting guest reservations."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingRoom(null);
-                      setRoomModalOpen(true);
-                    }}
-                    className="btn-primary"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Residence
-                  </button>
-                }
-              />
+              <EmptyState title="No rooms configured" description="Add your first residence." />
             ) : (
-              <div className="divide-y divide-limestone border border-limestone bg-chalk">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {rooms.map((room) => (
                   <article
                     key={room.id}
-                    className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-4 border border-limestone bg-chalk p-5 sm:flex-row"
                   >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                      <div className="w-full shrink-0 sm:w-40">
-                        <RoomImage
-                          src={room.imageUrl}
-                          alt={room.name}
-                          aspectClassName="aspect-[16/10]"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="w-full shrink-0 sm:w-40">
+                      <RoomImage
+                        src={room.imageUrl}
+                        alt={room.name}
+                        aspectClassName="aspect-[16/10]"
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="editorial-eyebrow">{room.roomType}</span>
                           <AvailabilityBadge isAvailable={room.isAvailable} />
                         </div>
-                        <h3 className="font-serif text-2xl text-ocean">{room.name}</h3>
-                        <p className="text-sm text-slateink tabular-nums">
+                        <h3 className="mt-1 font-serif text-2xl text-ocean">{room.name}</h3>
+                        <p className="mt-1 text-xs text-slateink tabular-nums">
                           {formatCurrencyExact(room.pricePerNight)} / night &middot; Up to{' '}
-                          {pluralize(room.maxGuests, 'guest')} &middot; ID #{room.id}
+                          {pluralize(room.maxGuests, 'guest')}
                         </p>
                       </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleAvailability(room)}
-                        className="btn-sm border border-limestone bg-porcelain text-ocean hover:border-ocean"
-                      >
-                        {room.isAvailable ? (
-                          <ToggleRight className="h-4 w-4 text-confirmed-ink" strokeWidth={1.5} />
-                        ) : (
-                          <ToggleLeft className="h-4 w-4 text-slateink" strokeWidth={1.5} />
-                        )}
-                        {room.isAvailable ? 'Pause' : 'Enable'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRoom(room);
-                          setRoomSaveError(null);
-                          setRoomModalOpen(true);
-                        }}
-                        className="btn-sm border border-limestone text-ocean hover:border-ocean"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        Edit
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(room)}
-                        aria-label={`Delete ${room.name}`}
-                        className="btn-sm border border-cancelled-ink/30 text-cancelled-ink hover:bg-cancelled-bg"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        Delete
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAvailability(room)}
+                          aria-label={`${room.isAvailable ? 'Pause' : 'Enable'} ${room.name}`}
+                          className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean"
+                        >
+                          <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                          {room.isAvailable ? 'Pause' : 'Enable'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRoom(room);
+                            setRoomSaveError(null);
+                            setRoomModalOpen(true);
+                          }}
+                          aria-label={`Edit ${room.name}`}
+                          className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(room)}
+                          aria-label={`Delete ${room.name}`}
+                          className="btn-sm border border-cancelled-ink/35 bg-chalk text-cancelled-ink hover:bg-cancelled-bg"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -782,34 +976,222 @@ export function AdminPage() {
           </section>
         )}
 
-        <ConfirmModal
-          open={Boolean(cancelTarget)}
-          title="Cancel guest reservation?"
-          description={
-            cancelTarget
-              ? `Cancel ${cancelTarget.referenceCode} for ${cancelTarget.customerName} (${cancelTarget.roomName}, ${formatDateRange(cancelTarget.checkInDate, cancelTarget.checkOutDate)})? This will immediately free those dates.`
-              : ''
-          }
-          confirmLabel="Cancel Booking"
-          cancelLabel="Keep Confirmed"
-          loading={cancelling}
-          onConfirm={() => void handleCancelBooking()}
-          onClose={() => setCancelTarget(null)}
-        />
+        {/* CUSTOMERS TAB */}
+        {activeTab === 'customers' && (
+          <section role="tabpanel" aria-label="Customer directory" className="space-y-5">
+            <div className="border border-limestone bg-chalk p-5">
+              <label htmlFor="admin-customer-search" className="editorial-label">
+                Search Customers
+              </label>
+              <input
+                id="admin-customer-search"
+                type="search"
+                value={customersSearch}
+                onChange={(e) => {
+                  setCustomersSearch(e.target.value);
+                  setCustomersPage(1);
+                }}
+                placeholder="Name, email, or phone"
+                className="editorial-input-underline max-w-sm"
+              />
+            </div>
 
-        <ConfirmModal
-          open={Boolean(deleteTarget)}
-          title="Delete room from inventory?"
-          description={
-            deleteTarget
-              ? `Permanently delete "${deleteTarget.name}"? Rooms referenced by existing bookings cannot be deleted. Pause availability instead.`
-              : ''
-          }
-          confirmLabel="Delete Room"
-          cancelLabel="Cancel"
-          loading={deleting}
-          onConfirm={() => void handleDeleteRoom()}
-          onClose={() => setDeleteTarget(null)}
+            {customersLoading ? (
+              <TableSkeleton rows={4} />
+            ) : customersError ? (
+              <ErrorBanner
+                title="Unable to load customers"
+                message={customersError}
+                onRetry={loadCustomers}
+              />
+            ) : customers.length === 0 ? (
+              <EmptyState title="No customers found" description="Registered guests will appear here." />
+            ) : (
+              <>
+                <div className="overflow-x-auto border border-limestone bg-chalk">
+                  <table className="min-w-full divide-y divide-limestone text-left text-sm">
+                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                      <tr>
+                        <th scope="col" className="px-4 py-3">Customer</th>
+                        <th scope="col" className="px-4 py-3">Phone</th>
+                        <th scope="col" className="px-4 py-3">Bookings</th>
+                        <th scope="col" className="px-4 py-3">Total Spend</th>
+                        <th scope="col" className="px-4 py-3">Joined</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-limestone">
+                      {customers.map((c) => (
+                        <tr key={c.id}>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-ocean">{c.fullName}</div>
+                            <div className="text-xs text-slateink">{c.email}</div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slateink tabular-nums">
+                            {c.phone ?? 'Not provided'}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-ocean tabular-nums">
+                            {c.bookingCount} total ({c.confirmedCount} active, {c.cancelledCount} cancelled)
+                          </td>
+                          <td className="px-4 py-3 font-serif text-lg text-ocean tabular-nums">
+                            {formatCurrencyExact(c.totalSpent)}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slateink tabular-nums">
+                            {formatTimestamp(c.createdAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slateink tabular-nums">
+                  <span>
+                    Page {customersPage} of {customersTotalPages} ({customersTotal} customers)
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={customersPage <= 1}
+                      onClick={() => setCustomersPage((p) => Math.max(1, p - 1))}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={customersPage >= customersTotalPages}
+                      onClick={() => setCustomersPage((p) => p + 1)}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {/* AUDIT LOGS TAB */}
+        {activeTab === 'audit' && (
+          <section role="tabpanel" aria-label="Audit logs" className="space-y-5">
+            <div className="flex flex-col gap-4 border border-limestone bg-chalk p-5 sm:flex-row sm:items-end">
+              <div className="flex-1 sm:max-w-sm">
+                <label htmlFor="admin-audit-search" className="editorial-label">
+                  Search Audit Trail
+                </label>
+                <input
+                  id="admin-audit-search"
+                  type="search"
+                  value={auditSearch}
+                  onChange={(e) => {
+                    setAuditSearch(e.target.value);
+                    setAuditPage(1);
+                  }}
+                  placeholder="Action, entity ID, actor email, or request ID"
+                  className="editorial-input-underline"
+                />
+              </div>
+              <div>
+                <label htmlFor="admin-audit-entity" className="editorial-label">
+                  Entity
+                </label>
+                <select
+                  id="admin-audit-entity"
+                  value={auditEntityFilter}
+                  onChange={(e) => {
+                    setAuditEntityFilter(e.target.value);
+                    setAuditPage(1);
+                  }}
+                  className="editorial-input-underline min-w-[140px]"
+                >
+                  <option value="">All Entities</option>
+                  <option value="booking">Booking</option>
+                  <option value="room">Room</option>
+                  <option value="user">User</option>
+                  <option value="auth">Auth</option>
+                </select>
+              </div>
+            </div>
+
+            {auditLoading ? (
+              <TableSkeleton rows={5} />
+            ) : auditError ? (
+              <ErrorBanner title="Unable to load audit logs" message={auditError} onRetry={loadAuditLogs} />
+            ) : auditLogs.length === 0 ? (
+              <EmptyState title="No audit entries yet" description="Mutations will appear here automatically." />
+            ) : (
+              <>
+                <div className="overflow-x-auto border border-limestone bg-chalk">
+                  <table className="min-w-full divide-y divide-limestone text-left text-xs">
+                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                      <tr>
+                        <th scope="col" className="px-4 py-3">Timestamp</th>
+                        <th scope="col" className="px-4 py-3">Action</th>
+                        <th scope="col" className="px-4 py-3">Entity</th>
+                        <th scope="col" className="px-4 py-3">Actor</th>
+                        <th scope="col" className="px-4 py-3">Request ID</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-limestone">
+                      {auditLogs.map((log) => (
+                        <tr key={log.id}>
+                          <td className="px-4 py-3 whitespace-nowrap text-slateink tabular-nums">
+                            {formatTimestamp(log.createdAt)}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-ocean">{log.action}</td>
+                          <td className="px-4 py-3 text-ocean">
+                            {log.entityType}
+                            {log.entityId ? ` #${log.entityId}` : ''}
+                          </td>
+                          <td className="px-4 py-3 text-slateink">
+                            {log.actorEmail ?? log.actorRole ?? 'system'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slateink">
+                            {log.requestId ? log.requestId.slice(0, 12) : 'n/a'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slateink tabular-nums">
+                  <span>
+                    Page {auditPage} of {auditTotalPages} ({auditTotal} audit events)
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={auditPage <= 1}
+                      onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={auditPage >= auditTotalPages}
+                      onClick={() => setAuditPage((p) => p + 1)}
+                      className="btn-sm border border-bronze/60 bg-chalk text-ocean disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        <ModifyBookingModal
+          booking={modifyTarget}
+          onUpdated={(updated) => {
+            setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            flashSuccess(`Booking ${updated.referenceCode} updated.`);
+            void loadStats();
+          }}
+          onClose={() => setModifyTarget(null)}
         />
 
         <RoomFormModal
@@ -819,9 +1201,41 @@ export function AdminPage() {
           error={roomSaveError}
           onSubmit={handleSaveRoom}
           onClose={() => {
-            setRoomModalOpen(false);
-            setEditingRoom(null);
+            if (!roomSaving) {
+              setRoomModalOpen(false);
+              setEditingRoom(null);
+            }
           }}
+        />
+
+        <ConfirmModal
+          open={Boolean(cancelTarget)}
+          title="Cancel this reservation?"
+          description={
+            cancelTarget
+              ? `Booking ${cancelTarget.referenceCode} for ${cancelTarget.customerName} (${formatDateRange(cancelTarget.checkInDate, cancelTarget.checkOutDate)}) will be cancelled and its dates freed immediately.`
+              : ''
+          }
+          confirmLabel="Yes, cancel booking"
+          cancelLabel="Keep reservation"
+          loading={cancelling}
+          onConfirm={() => void handleCancelBooking()}
+          onClose={() => setCancelTarget(null)}
+        />
+
+        <ConfirmModal
+          open={Boolean(deleteTarget)}
+          title="Delete this residence?"
+          description={
+            deleteTarget
+              ? `Attempting to remove "${deleteTarget.name}". Rooms with historical bookings are protected by database foreign keys.`
+              : ''
+          }
+          confirmLabel="Delete Room"
+          cancelLabel="Cancel"
+          loading={deleting}
+          onConfirm={() => void handleDeleteRoom()}
+          onClose={() => setDeleteTarget(null)}
         />
       </div>
     </div>
