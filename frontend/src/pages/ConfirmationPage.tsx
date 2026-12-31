@@ -178,8 +178,8 @@ export function ConfirmationPage() {
 
   if (needsLookup) {
     return (
-      <div className="editorial-container py-16 lg:py-24">
-        <div className="folio-paper mx-auto max-w-lg border border-limestone p-8 shadow-editorial sm:p-11">
+      <div className="subpage-shell editorial-container">
+        <div className="folio-paper mx-auto max-w-lg border border-limestone p-6 shadow-editorial sm:p-9">
           <div className="mb-5 flex h-11 w-11 items-center justify-center border border-bronze/60 bg-porcelain text-ocean">
             <Lock className="h-4 w-4" strokeWidth={1.5} />
           </div>
@@ -269,20 +269,20 @@ export function ConfirmationPage() {
   }
 
   return (
-    <div className="py-12 lg:py-16">
+    <div className="subpage-shell">
       <div className="editorial-container">
-        <div className="no-print mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="no-print mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-start gap-4">
             {booking.status === 'confirmed' && (
               <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center border border-confirmed-ink/25 bg-confirmed-bg text-confirmed-ink">
-                <CheckCircle2 className="h-5 w-5" strokeWidth={1.6} />
+                <CheckCircle2 className="h-5 w-5" strokeWidth={1.5} />
               </div>
             )}
             <div>
               <p className="editorial-eyebrow">
                 {booking.status === 'confirmed' ? 'Reservation Confirmed' : 'Reservation Cancelled'}
               </p>
-              <h1 className="mt-1.5 font-serif text-4xl leading-tight text-ocean sm:text-5xl">
+              <h1 className="mt-1.5 font-serif text-3xl leading-tight text-ocean sm:text-4xl">
                 {booking.status === 'confirmed'
                   ? `Your stay is reserved, ${booking.customerName.split(' ')[0]}.`
                   : 'Your reservation has been cancelled.'}
