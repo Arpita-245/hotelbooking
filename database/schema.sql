@@ -86,6 +86,10 @@ CREATE INDEX IF NOT EXISTS idx_bookings_email_lower
 CREATE INDEX IF NOT EXISTS idx_bookings_status_created
     ON bookings (status, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_bookings_user_id
+    ON bookings (user_id, created_at DESC)
+    WHERE user_id IS NOT NULL;
+
 -- ---------------------------------------------------------------------------
 -- updated_at Triggers
 -- ---------------------------------------------------------------------------
