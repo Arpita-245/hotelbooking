@@ -1,48 +1,48 @@
 # Aurelia Grand Hotel — Database (`database/`)
 
-PostgreSQL 16 schema, idempotent seed data, and constraint verification suite matching `ARCHITECTURE.md` Section 3 & Section 5.
+PostgreSQL 16 schema, versioned additive migrations, idempotent seed data, local backup/restore guide, and constraint verification suite.
 
 ## Files
 
-- `schema.sql` — Idempotent DDL (`BEGIN ... COMMIT`, pure SQL with no `psql` meta-commands so Node's `pg` driver can execute it directly).
-- `seed.sql` — Idempotent seed data for all 8 rooms (`/images/*.png`) and 4 deterministic bookings (`AGH-2026-SEED01`..`AGH-2026-SEED04`, dates relative to `CURRENT_DATE`). Does **not** seed admin passwords (handled by backend `setup.ts` via env vars).
-- `verify.sql` — Read-only catalog checks plus rolled-back constraint/trigger tests (overlap rejection `23P01`, back-to-back `[)` allowance, cancel + rebook, `check_out_date > check_in_date`, case-insensitive unique email, and `updated_at` trigger).
-
-## Schema Highlights
-
-- **Extension:** `btree_gist` enables combining scalar equality (`room_id WITH =`) and range overlap (`daterange(...) WITH &&`) inside a GiST exclusion constraint.
-- **Double-booking guard (`bookings_no_overlap`):**
-  ```sql
-  EXCLUDE USING gist (
-      room_id WITH =,
-      daterange(check_in_date, check_out_date, '[)') WITH &&
-  ) WHERE (status = 'confirmed')
-  ```
-  - Half-open `[)` range lets one guest check out on the same day another checks in.
-  - Partial `WHERE (status = 'confirmed')` immediately frees dates upon cancellation.
-- **Pricing & dates:** `NUMERIC(10, 2)` for `price_per_night`, `price_per_night_snapshot`, and `total_amount`; `DATE` stay bounds; stored generated column `nights = (check_out_date - check_in_date)`.
-- **Data integrity:** `CHECK` constraints for room types, guest capacity (`1..12`), positive money values, non-blank names, email syntax, valid date order, and booking/user statuses.
-- **Indexes & triggers:** Unique case-insensitive `idx_users_email_lower`, composite/partial indexes for filtering and availability lookup, and shared `set_updated_at()` `BEFORE UPDATE` triggers (`CREATE OR REPLACE TRIGGER`) on `rooms`, `users`, and `bookings`.
+- `migrations/001_initial_schema.sql` — Baseline idempotent schema (`rooms`, `users`, `bookings`, `btree_gist` exclusion constraint, indexes, `updated_at` triggers).
+- `migrations/002_phase7_engineering.sql` — Data-preserving Phase 7 migration adding `checked_in`/`checked_out` booking statuses (updating `bookings_no_overlap` to guard `status IN ('confirmed', 'checked_in')`), lifecycle timestamps, `users.phone` / `password_changed_at`, `refresh_sessions` revocation store, and `audit_logs`.
+- `schema.sql` — Combined idempotent DDL matching the latest migrated schema (used by tests & fresh DBs).
+- `seed.sql` — Idempotent seed data for 8 rooms (`/images/*.png`) and 4 sample bookings (`AGH-2026-SEED01`..`AGH-2026-SEED04`). Never hardcodes admin passwords.
+- `verify.sql` — Catalog checks plus rolled-back constraint & trigger tests (`23P01`, back-to-back `[)` ranges, cancel + rebook, `23514`, `23505`).
 
 ## Local PostgreSQL 16 Commands (Homebrew)
 
 ```bash
 PSQL=/opt/homebrew/opt/postgresql@16/bin/psql
 CREATEDB=/opt/homebrew/opt/postgresql@16/bin/createdb
+PG_DUMP=/opt/homebrew/opt/postgresql@16/bin/pg_dump
+PG_RESTORE=/opt/homebrew/opt/postgresql@16/bin/pg_restore
 
 # 1. Create databases (once)
 $CREATEDB hotel_booking
 $CREATEDB hotel_booking_test
 
-# 2. Apply schema + seed to dev/demo DB (idempotent)
-$PSQL -d hotel_booking -v ON_ERROR_STOP=1 -f database/schema.sql
-$PSQL -d hotel_booking -v ON_ERROR_STOP=1 -f database/seed.sql
+# 2. Run versioned migrations + seed + admin upsert (from repo root)
+npm run db:migrate
+npm run db:seed
+npm run db:setup   # runs migrations, seed, and admin upsert from backend/.env
 
-# 3. Apply schema only to isolated test DB (tests seed/clean their own rows)
-$PSQL -d hotel_booking_test -v ON_ERROR_STOP=1 -f database/schema.sql
-
-# 4. Run constraint & rollback verification suite
+# 3. Verify constraints safely (rolls back test writes)
 $PSQL -d hotel_booking -f database/verify.sql
 ```
 
-> **Note:** On macOS/Linux where `psql` is already on `PATH`, replace `$PSQL` / `$CREATEDB` with `psql` / `createdb`.
+## Local Backup & Restore
+
+```bash
+# Backup (compressed custom format, preserves schemas, sequences, constraints, and data)
+$PG_DUMP -Fc -h localhost -d hotel_booking -f backups/hotel_booking_$(date +%Y%m%d_%H%M%S).dump
+
+# Restore into a fresh database
+$CREATEDB hotel_booking_restore
+$PG_RESTORE --no-owner --no-acl -h localhost -d hotel_booking_restore backups/<file>.dump
+
+# Verify restored row counts
+$PSQL -h localhost -d hotel_booking_restore -c "\dt" -c "SELECT count(*) FROM bookings;"
+```
+
+*(Never commit `backups/*.dump` files containing real guest data.)*
