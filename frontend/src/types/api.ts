@@ -1,5 +1,5 @@
 export type RoomType = 'Single' | 'Double' | 'Deluxe' | 'Suite' | 'Family';
-export type BookingStatus = 'confirmed' | 'cancelled';
+export type BookingStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled';
 export type UserRole = 'guest' | 'admin';
 
 export interface Room {
@@ -42,6 +42,10 @@ export interface Booking {
   totalAmount: number;
   status: BookingStatus;
   specialRequests: string | null;
+  checkedInAt?: string | null;
+  checkedOutAt?: string | null;
+  cancelledAt?: string | null;
+  modifiedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,20 +54,60 @@ export interface AuthUser {
   id: number;
   fullName: string;
   email: string;
+  phone?: string | null;
   role: UserRole;
+}
+
+export interface AdminCustomer {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  bookingCount: number;
+  confirmedCount: number;
+  cancelledCount: number;
+  totalSpent: number;
+  createdAt: string;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  requestId: string | null;
+  actorUserId: number | null;
+  actorEmail: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface AdminStats {
   totalRooms: number;
   availableRooms: number;
+  inactiveRooms: number;
+  occupiedRooms: number;
   totalBookings: number;
   confirmedBookings: number;
+  checkedInBookings: number;
+  checkedOutBookings: number;
   cancelledBookings: number;
   totalRevenue: number;
+  confirmedValue: number;
+  cancelledValue: number;
+  cancellationRate: number;
+  totalCustomers: number;
+  recentBookings: Booking[];
 }
 
 export interface ApiMeta {
   count?: number;
+  total?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
   token?: string;
   bookingToken?: string;
 }
@@ -77,6 +121,7 @@ export interface ApiErrorBody {
   code: string;
   message: string;
   details?: Record<string, string[]>;
+  requestId?: string;
 }
 
 export interface ApiError {
@@ -104,6 +149,14 @@ export interface CreateBookingPayload {
   specialRequests?: string;
 }
 
+export interface ModifyBookingPayload {
+  roomId?: number;
+  checkInDate?: string;
+  checkOutDate?: string;
+  guests?: number;
+  specialRequests?: string | null;
+}
+
 export interface LookupBookingPayload {
   referenceCode: string;
   customerEmail: string;
@@ -113,6 +166,10 @@ export interface AdminBookingQueryParams {
   search?: string;
   email?: string;
   status?: BookingStatus | '';
+  sortBy?: 'createdAt' | 'checkInDate' | 'totalAmount' | 'status';
+  sortDir?: 'asc' | 'desc';
+  page?: number;
+  limit?: number;
 }
 
 export interface UpsertRoomPayload {
@@ -135,4 +192,15 @@ export interface RegisterPayload {
   fullName: string;
   email: string;
   password: string;
+  phone?: string;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  phone?: string | null;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
 }
