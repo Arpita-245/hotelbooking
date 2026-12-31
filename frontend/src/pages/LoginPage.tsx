@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { RoomImage } from '../components/RoomImage';
 import { useAuth } from '../context/AuthContext';
@@ -105,8 +106,11 @@ export function LoginPage() {
           </div>
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-ocean-deep/90 via-ocean/35 to-ocean-deep/20"
+            className="absolute inset-0 bg-gradient-to-t from-ocean-deep/90 via-ocean/35 to-ocean-deep/35"
           />
+          <div className="relative z-10 mb-auto p-9">
+            <BrandLogo variant="monogram" tone="white" sizeClassName="h-[44px]" />
+          </div>
           <div className="relative z-10 p-9 text-porcelain">
             <p className="text-[10px] font-medium uppercase tracking-[0.26em] text-sand">
               Aurelia Grand Ledger
