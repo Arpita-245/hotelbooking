@@ -1,5 +1,6 @@
 -- Aurelia Grand Hotel — Database Verification & Constraint Suite
--- Run with: /opt/homebrew/opt/postgresql@16/bin/psql -d hotel_booking -f database/verify.sql
+-- Run against a freshly seeded database:
+--   /opt/homebrew/opt/postgresql@16/bin/psql -d hotel_booking -f database/verify.sql
 -- Safe on seeded databases: all mutation tests run inside BEGIN ... ROLLBACK.
 
 \set ON_ERROR_STOP on
@@ -18,7 +19,17 @@ SELECT 'bookings', COUNT(*) FROM bookings
 UNION ALL
 SELECT 'bookings (confirmed)', COUNT(*) FROM bookings WHERE status = 'confirmed'
 UNION ALL
-SELECT 'bookings (cancelled)', COUNT(*) FROM bookings WHERE status = 'cancelled';
+SELECT 'bookings (checked_in)', COUNT(*) FROM bookings WHERE status = 'checked_in'
+UNION ALL
+SELECT 'bookings (checked_out)', COUNT(*) FROM bookings WHERE status = 'checked_out'
+UNION ALL
+SELECT 'bookings (cancelled)', COUNT(*) FROM bookings WHERE status = 'cancelled'
+UNION ALL
+SELECT 'refresh_sessions', COUNT(*) FROM refresh_sessions
+UNION ALL
+SELECT 'audit_logs', COUNT(*) FROM audit_logs
+UNION ALL
+SELECT 'schema_migrations', COUNT(*) FROM schema_migrations;
 
 \echo '=== 3. Key Constraints ==='
 SELECT
@@ -27,14 +38,20 @@ SELECT
     contype AS constraint_type,
     pg_get_constraintdef(oid) AS definition
 FROM pg_constraint
-WHERE conrelid IN ('rooms'::regclass, 'users'::regclass, 'bookings'::regclass)
+WHERE conrelid IN (
+    'rooms'::regclass,
+    'users'::regclass,
+    'bookings'::regclass,
+    'refresh_sessions'::regclass,
+    'audit_logs'::regclass
+)
 ORDER BY conrelid::regclass::text, contype, conname;
 
 \echo '=== 4. Indexes ==='
 SELECT tablename, indexname, indexdef
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('rooms', 'users', 'bookings')
+  AND tablename IN ('rooms', 'users', 'bookings', 'refresh_sessions', 'audit_logs')
 ORDER BY tablename, indexname;
 
 \echo '=== 5. Triggers ==='
@@ -92,7 +109,7 @@ BEGIN
         v_bookings, v_overlap_confirmed_cancelled;
 END $$;
 
-\echo '=== 7. Rolled-Back Constraint & Trigger Tests ==='
+\echo '=== 7. Rolled-Back Constraint, Lifecycle & Trigger Tests ==='
 BEGIN;
 
 DO $$
@@ -106,6 +123,10 @@ DECLARE
     v_rebook_id INTEGER;
     v_old_updated TIMESTAMPTZ;
     v_new_updated TIMESTAMPTZ;
+    v_user_id INTEGER;
+    v_audit_id BIGINT;
+    v_audit_actor INTEGER;
+    v_session_count INTEGER;
 BEGIN
     SELECT b.room_id, r.price_per_night, b.check_in_date, b.check_out_date
     INTO v_room_id, v_room_price, v_ci, v_co
@@ -115,7 +136,7 @@ BEGIN
       AND b.status = 'confirmed';
 
     IF v_room_id IS NULL THEN
-        RAISE EXCEPTION 'FAIL: seed booking AGH-2026-SEED01 not found';
+        RAISE EXCEPTION 'FAIL: seed booking AGH-2026-SEED01 not found in confirmed status';
     END IF;
 
     -- Test (a): Overlapping confirmed booking must raise exclusion_violation (23P01)
@@ -132,8 +153,7 @@ BEGIN
         RAISE EXCEPTION 'FAIL [a]: overlapping confirmed booking was NOT rejected!';
     EXCEPTION
         WHEN exclusion_violation THEN
-            RAISE NOTICE 'PASS [a]: overlapping confirmed booking rejected with SQLSTATE % (%)',
-                SQLSTATE, SQLERRM;
+            RAISE NOTICE 'PASS [a]: overlapping confirmed booking rejected with SQLSTATE %', SQLSTATE;
     END;
 
     -- Test (b): Back-to-back reservation starting on check_out_date must succeed ([) interval)
@@ -165,16 +185,15 @@ BEGIN
     )
     RETURNING updated_at INTO v_old_updated;
 
-    -- Verify BEFORE UPDATE trigger overwrites an explicitly backdated updated_at with NOW()
     UPDATE bookings
     SET status = 'cancelled',
+        cancelled_at = NOW(),
         updated_at = NOW() - INTERVAL '1 hour'
     WHERE reference_code = 'AGH-2026-VRFYC1'
     RETURNING updated_at INTO v_new_updated;
 
     IF v_new_updated <> v_old_updated THEN
-        RAISE EXCEPTION 'FAIL [trigger]: updated_at trigger did not reset timestamp to NOW() (got %, expected %)',
-            v_new_updated, v_old_updated;
+        RAISE EXCEPTION 'FAIL [trigger]: updated_at trigger did not reset timestamp to NOW()';
     END IF;
 
     INSERT INTO bookings (
@@ -188,8 +207,43 @@ BEGIN
     )
     RETURNING id INTO v_rebook_id;
 
-    RAISE NOTICE 'PASS [c]: cancel + rebook exact same dates accepted (new booking id=%, updated_at refreshed)',
-        v_rebook_id;
+    RAISE NOTICE 'PASS [c]: cancel + rebook exact same dates accepted (id=%)', v_rebook_id;
+
+    -- Test (c2): checked_in blocks overlaps (23P01), checked_out releases dates
+    UPDATE bookings
+    SET status = 'checked_in', checked_in_at = NOW()
+    WHERE id = v_rebook_id;
+
+    BEGIN
+        INSERT INTO bookings (
+            reference_code, room_id, customer_name, customer_email,
+            check_in_date, check_out_date, guests,
+            price_per_night_snapshot, total_amount, status
+        ) VALUES (
+            'AGH-2026-VRFYCI', v_single_id, 'Overlap CheckedIn Guest', 'overlap-ci@example.com',
+            CURRENT_DATE + 41, CURRENT_DATE + 44, 1,
+            v_single_price, ROUND(v_single_price * 3, 2), 'confirmed'
+        );
+        RAISE EXCEPTION 'FAIL [c2]: overlapping checked_in booking was NOT rejected!';
+    EXCEPTION
+        WHEN exclusion_violation THEN
+            RAISE NOTICE 'PASS [c2]: checked_in blocks overlapping booking with SQLSTATE %', SQLSTATE;
+    END;
+
+    UPDATE bookings
+    SET status = 'checked_out', checked_out_at = NOW()
+    WHERE id = v_rebook_id;
+
+    INSERT INTO bookings (
+        reference_code, room_id, customer_name, customer_email,
+        check_in_date, check_out_date, guests,
+        price_per_night_snapshot, total_amount, status
+    ) VALUES (
+        'AGH-2026-VRFYCO', v_single_id, 'After Checkout Guest', 'after-co@example.com',
+        CURRENT_DATE + 40, CURRENT_DATE + 43, 1,
+        v_single_price, ROUND(v_single_price * 3, 2), 'confirmed'
+    );
+    RAISE NOTICE 'PASS [c3]: checked_out releases dates for rebooking';
 
     -- Test (d1): Equal check_in_date and check_out_date must fail CHECK (23514)
     BEGIN
@@ -225,9 +279,27 @@ BEGIN
             RAISE NOTICE 'PASS [d2]: reversed dates rejected with SQLSTATE %', SQLSTATE;
     END;
 
-    -- Test (e): Case-insensitive unique email index on users
+    -- Test (d3): Invalid booking status must fail CHECK (23514)
+    BEGIN
+        INSERT INTO bookings (
+            reference_code, room_id, customer_name, customer_email,
+            check_in_date, check_out_date, guests,
+            price_per_night_snapshot, total_amount, status
+        ) VALUES (
+            'AGH-2026-VRFYD3', v_single_id, 'Bad Status Guest', 'bad-status@example.com',
+            CURRENT_DATE + 60, CURRENT_DATE + 62, 1,
+            v_single_price, ROUND(v_single_price * 2, 2), 'pending'
+        );
+        RAISE EXCEPTION 'FAIL [d3]: invalid booking status was NOT rejected!';
+    EXCEPTION
+        WHEN check_violation THEN
+            RAISE NOTICE 'PASS [d3]: invalid booking status rejected with SQLSTATE %', SQLSTATE;
+    END;
+
+    -- Test (e): Case-insensitive unique email index + Phase 7 refresh_sessions / audit_logs FKs
     INSERT INTO users (full_name, email, password_hash, role)
-    VALUES ('Verify User', 'Verify.Case@example.com', '$2b$12$placeholderhashvalueforverifytestonly000000000000', 'guest');
+    VALUES ('Verify User', 'Verify.Case@example.com', '$2b$12$placeholderhashvalueforverifytestonly000000000000', 'guest')
+    RETURNING id INTO v_user_id;
 
     BEGIN
         INSERT INTO users (full_name, email, password_hash, role)
@@ -237,6 +309,35 @@ BEGIN
         WHEN unique_violation THEN
             RAISE NOTICE 'PASS [e]: case-insensitive duplicate user email rejected with SQLSTATE %', SQLSTATE;
     END;
+
+    INSERT INTO refresh_sessions (user_id, token_hash, expires_at)
+    VALUES (v_user_id, 'verify_token_hash_unique_check_0001', NOW() + INTERVAL '1 day');
+
+    BEGIN
+        INSERT INTO refresh_sessions (user_id, token_hash, expires_at)
+        VALUES (v_user_id, 'verify_token_hash_unique_check_0001', NOW() + INTERVAL '1 day');
+        RAISE EXCEPTION 'FAIL [f1]: duplicate refresh_sessions token_hash was NOT rejected!';
+    EXCEPTION
+        WHEN unique_violation THEN
+            RAISE NOTICE 'PASS [f1]: duplicate refresh_sessions.token_hash rejected with SQLSTATE %', SQLSTATE;
+    END;
+
+    INSERT INTO audit_logs (actor_user_id, actor_role, action, entity_type, entity_id)
+    VALUES (v_user_id, 'guest', 'verify.test', 'user', v_user_id::TEXT)
+    RETURNING id INTO v_audit_id;
+
+    DELETE FROM users WHERE id = v_user_id;
+
+    SELECT COUNT(*) INTO v_session_count FROM refresh_sessions WHERE user_id = v_user_id;
+    SELECT actor_user_id INTO v_audit_actor FROM audit_logs WHERE id = v_audit_id;
+
+    IF v_session_count <> 0 THEN
+        RAISE EXCEPTION 'FAIL [f2]: refresh_sessions did not cascade delete with user';
+    END IF;
+    IF v_audit_actor IS NOT NULL THEN
+        RAISE EXCEPTION 'FAIL [f3]: audit_logs.actor_user_id was not set NULL on user delete';
+    END IF;
+    RAISE NOTICE 'PASS [f2/f3]: refresh_sessions CASCADE and audit_logs SET NULL verified';
 END $$;
 
 ROLLBACK;
@@ -250,4 +351,14 @@ SELECT 'bookings', COUNT(*) FROM bookings
 UNION ALL
 SELECT 'bookings (confirmed)', COUNT(*) FROM bookings WHERE status = 'confirmed'
 UNION ALL
-SELECT 'bookings (cancelled)', COUNT(*) FROM bookings WHERE status = 'cancelled';
+SELECT 'bookings (checked_in)', COUNT(*) FROM bookings WHERE status = 'checked_in'
+UNION ALL
+SELECT 'bookings (checked_out)', COUNT(*) FROM bookings WHERE status = 'checked_out'
+UNION ALL
+SELECT 'bookings (cancelled)', COUNT(*) FROM bookings WHERE status = 'cancelled'
+UNION ALL
+SELECT 'refresh_sessions', COUNT(*) FROM refresh_sessions
+UNION ALL
+SELECT 'audit_logs', COUNT(*) FROM audit_logs
+UNION ALL
+SELECT 'schema_migrations', COUNT(*) FROM schema_migrations;
