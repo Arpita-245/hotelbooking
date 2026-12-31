@@ -44,6 +44,7 @@ export function createApp(): Express {
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Token', 'X-Request-Id'],
+      exposedHeaders: ['X-Request-Id', 'X-Export-Truncated', 'X-Export-Row-Count'],
       maxAge: 600,
     }),
   );
@@ -53,14 +54,23 @@ export function createApp(): Express {
   });
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
-  app.use(attachSession);
 
   app.use('/api/docs', docsRouter);
 
   app.get(
     '/api/health',
     asyncHandler(async (_req, res) => {
-      await pingDatabase();
+      try {
+        await pingDatabase();
+      } catch {
+        res.status(503).json({
+          data: {
+            status: 'error',
+            database: 'disconnected',
+          },
+        });
+        return;
+      }
       res.status(200).json({
         data: {
           status: 'ok',
@@ -72,16 +82,19 @@ export function createApp(): Express {
 
   app.use('/api/events', eventsRouter);
   app.use('/api/admin/events', adminEventsRouter);
+  app.use(attachSession);
   app.use('/api/auth', authRouter);
   app.use('/api/rooms', roomsRouter);
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/admin', adminRouter);
 
   app.use((_req, res) => {
+    const requestId = res.getHeader('X-Request-Id');
     res.status(404).json({
       error: {
         code: 'NOT_FOUND',
         message: 'API route not found.',
+        ...(requestId ? { requestId: String(requestId) } : {}),
       },
     });
   });
