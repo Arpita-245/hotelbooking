@@ -6,10 +6,13 @@ import { allowedOrigins, env } from './config/env';
 import { pingDatabase } from './db/pool';
 import { attachSession } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
+import { requestContext } from './middleware/requestContext';
 import { asyncHandler } from './middleware/validate';
 import { adminRouter } from './modules/admin/admin.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { bookingsRouter } from './modules/bookings/bookings.routes';
+import { docsRouter } from './modules/docs/docs.routes';
+import { adminEventsRouter, eventsRouter } from './modules/events/events.routes';
 import { roomsRouter } from './modules/rooms/rooms.routes';
 
 export function createApp(): Express {
@@ -17,6 +20,7 @@ export function createApp(): Express {
 
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
+  app.use(requestContext);
   app.use(
     helmet({
       hsts: env.NODE_ENV === 'production' ? undefined : false,
@@ -39,7 +43,7 @@ export function createApp(): Express {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Token'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Token', 'X-Request-Id'],
       maxAge: 600,
     }),
   );
@@ -50,6 +54,8 @@ export function createApp(): Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(attachSession);
+
+  app.use('/api/docs', docsRouter);
 
   app.get(
     '/api/health',
@@ -64,6 +70,8 @@ export function createApp(): Express {
     }),
   );
 
+  app.use('/api/events', eventsRouter);
+  app.use('/api/admin/events', adminEventsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/rooms', roomsRouter);
   app.use('/api/bookings', bookingsRouter);
