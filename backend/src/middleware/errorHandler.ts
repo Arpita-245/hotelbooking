@@ -129,7 +129,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  if (pgCode === '22P02' || pgCode === '22003' || pgCode === '23514') {
+  if (pgCode === '22P02' || pgCode === '22003' || pgCode === '22021' || pgCode === '23514') {
     res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
