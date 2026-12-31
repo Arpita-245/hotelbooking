@@ -1,7 +1,8 @@
-import fs from 'fs/promises';
-import path from 'path';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
+import { runMigrations } from './migrate';
 import { closePool, pool } from './pool';
 
 const BCRYPT_COST = 12;
@@ -22,13 +23,12 @@ async function runSetup(): Promise<void> {
     throw new Error('ADMIN_PASSWORD must be set to a non-placeholder value.');
   }
 
-  const schemaSql = await fs.readFile(path.join(DATABASE_DIR, 'schema.sql'), 'utf8');
   const seedSql = await fs.readFile(path.join(DATABASE_DIR, 'seed.sql'), 'utf8');
   const passwordHash = await bcrypt.hash(adminPassword, BCRYPT_COST);
 
   const client = await pool.connect();
   try {
-    await client.query(schemaSql);
+    const applied = await runMigrations(client);
     await client.query(seedSql);
     await client.query(
       `INSERT INTO users (full_name, email, password_hash, role)
@@ -40,7 +40,9 @@ async function runSetup(): Promise<void> {
          role = 'admin'`,
       [adminFullName, adminEmail, passwordHash],
     );
-    console.log('Database schema, seed data, and admin account applied successfully.');
+    console.log(
+      `Database setup complete (migrations applied: ${applied.length === 0 ? 'up to date' : applied.join(', ')}). Existing data preserved.`,
+    );
   } finally {
     client.release();
     await closePool();
