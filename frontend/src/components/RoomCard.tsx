@@ -12,6 +12,7 @@ interface RoomCardProps {
   variant?: 'gallery' | 'spread';
   reverse?: boolean;
   index?: number;
+  imageAspectClassName?: string;
 }
 
 export function RoomCard({
@@ -22,6 +23,7 @@ export function RoomCard({
   variant = 'gallery',
   reverse = false,
   index,
+  imageAspectClassName = 'aspect-[16/10]',
 }: RoomCardProps) {
   const query = new URLSearchParams();
   if (checkIn) query.set('checkIn', checkIn);
@@ -124,7 +126,7 @@ export function RoomCard({
         <RoomImage
           src={room.imageUrl}
           alt={`${room.name}, ${room.roomType} room at Aurelia Grand Hotel`}
-          aspectClassName="aspect-[16/10]"
+          aspectClassName={imageAspectClassName}
           className="transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />
       </Link>
