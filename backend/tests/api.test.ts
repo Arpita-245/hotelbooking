@@ -1428,4 +1428,196 @@ describe('Aurelia Grand Hotel API integration suite', () => {
       expect(centBooking.body.data.totalAmount).toBe(599.97);
     });
   });
+
+  describe('8. Phase 7 lifecycle, auth sessions, admin APIs, audit logs & OpenAPI', () => {
+    it('supports refresh rotation, session revocation on logout, profile update, and password change', async () => {
+      const email = 'lifecycle-guest@aurelia-test.local';
+      const initialPw = `LifePass!${randomBytes(8).toString('hex')}`;
+      const newPw = `NewLifePass!${randomBytes(8).toString('hex')}`;
+
+      const agent = request.agent(app);
+      const reg = await agent.post('/api/auth/register').send({
+        fullName: 'Lifecycle Guest',
+        email,
+        password: initialPw,
+        phone: '+41 22 555 0101',
+      });
+      expect(reg.status).toBe(201);
+      expect(reg.headers['x-request-id']).toBeTruthy();
+      const firstAccess = (reg.body as SuccessEnvelope<AuthUserResponse, { token: string }>).meta?.token ?? '';
+
+      const setCookies1 = ([] as string[]).concat(reg.headers['set-cookie'] ?? []);
+      const refreshCookie1 = setCookies1.find((c) => c.startsWith('agh_refresh='))?.split(';')[0]?.split('=')[1] ?? '';
+      expect(refreshCookie1.length).toBeGreaterThan(32);
+
+      // Refresh rotates token; old refresh token must fail immediately
+      const refreshed = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: refreshCookie1 });
+      expect(refreshed.status).toBe(200);
+      const reused = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: refreshCookie1 });
+      expect(reused.status).toBe(401);
+
+      // Profile update persists
+      const patched = await request(app)
+        .patch('/api/auth/profile')
+        .set('Authorization', `Bearer ${firstAccess}`)
+        .send({ fullName: 'Lifecycle Updated', phone: '+41 22 555 0199' });
+      expect(patched.status).toBe(200);
+      expect((patched.body as SuccessEnvelope<AuthUserResponse & { phone: string | null }>).data.fullName).toBe('Lifecycle Updated');
+      expect((patched.body as SuccessEnvelope<AuthUserResponse & { phone: string | null }>).data.phone).toBe('+41 22 555 0199');
+
+      // Change password revokes old access token immediately and issues fresh token
+      const pwChanged = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${firstAccess}`)
+        .send({ currentPassword: initialPw, newPassword: newPw });
+      expect(pwChanged.status).toBe(200);
+      const freshAccess = (pwChanged.body as SuccessEnvelope<AuthUserResponse, { token: string }>).meta?.token ?? '';
+
+      const oldMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${firstAccess}`);
+      expect(oldMe.status).toBe(401);
+
+      const newMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${freshAccess}`);
+      expect(newMe.status).toBe(200);
+
+      // Logout revokes active session immediately
+      await request(app)
+        .post('/api/auth/logout')
+        .set('Authorization', `Bearer ${freshAccess}`);
+      const afterLogout = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${freshAccess}`);
+      expect(afterLogout.status).toBe(401);
+    });
+
+    it('supports booking modification, check-in overlap blocking, check-out date release, and guards invalid transitions', async () => {
+      const checkIn = futureDate(10);
+      const checkOut = futureDate(12);
+      const created = await createConfirmedBooking({
+        roomId: rooms.deluxeId,
+        checkInDate: checkIn,
+        checkOutDate: checkOut,
+        guests: 2,
+      });
+      expect(created.status).toBe(201);
+      const ref = created.body.data.referenceCode;
+      const bToken = created.body.meta?.bookingToken ?? '';
+
+      // Invalid transition: confirmed -> checked_out must be rejected
+      const badSkip = await request(app)
+        .patch(`/api/bookings/${ref}/check-out`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(badSkip.status).toBe(409);
+      expect((badSkip.body as ErrorEnvelope).error.code).toBe('INVALID_STATUS_TRANSITION');
+
+      // Modify confirmed booking dates via guest X-Booking-Token -> recalculates server total
+      const modified = await request(app)
+        .patch(`/api/bookings/${ref}`)
+        .set('X-Booking-Token', bToken)
+        .send({
+          checkInDate: futureDate(10),
+          checkOutDate: futureDate(14),
+          specialRequests: 'Late arrival 8 PM',
+        });
+      expect(modified.status).toBe(200);
+      expect((modified.body as SuccessEnvelope<BookingResponse>).data.nights).toBe(4);
+      expect((modified.body as SuccessEnvelope<BookingResponse>).data.totalAmount).toBe(1036);
+      expect((modified.body as SuccessEnvelope<BookingResponse>).data.specialRequests).toBe('Late arrival 8 PM');
+
+      // Admin check-in (confirmed -> checked_in)
+      const checkedIn = await request(app)
+        .patch(`/api/bookings/${ref}/check-in`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(checkedIn.status).toBe(200);
+      expect((checkedIn.body as SuccessEnvelope<BookingResponse>).data.status).toBe('checked_in');
+
+      // Overlapping booking MUST be blocked while status = checked_in
+      const blockedOverlap = await createConfirmedBooking({
+        roomId: rooms.deluxeId,
+        checkInDate: futureDate(11),
+        checkOutDate: futureDate(13),
+      });
+      expect(blockedOverlap.status).toBe(409);
+      expect((blockedOverlap.body as ErrorEnvelope).error.code).toBe('BOOKING_CONFLICT');
+
+      // Cancelling or modifying a checked_in booking is rejected
+      const cancelCheckedIn = await request(app)
+        .patch(`/api/bookings/${ref}/cancel`)
+        .set('X-Booking-Token', bToken);
+      expect(cancelCheckedIn.status).toBe(409);
+      expect((cancelCheckedIn.body as ErrorEnvelope).error.code).toBe('INVALID_STATUS_TRANSITION');
+
+      // Admin check-out (checked_in -> checked_out) releases dates for rebooking
+      const checkedOut = await request(app)
+        .patch(`/api/bookings/${ref}/check-out`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(checkedOut.status).toBe(200);
+      expect((checkedOut.body as SuccessEnvelope<BookingResponse>).data.status).toBe('checked_out');
+
+      const rebooked = await createConfirmedBooking({
+        roomId: rooms.deluxeId,
+        checkInDate: futureDate(11),
+        checkOutDate: futureDate(13),
+      });
+      expect(rebooked.status).toBe(201);
+    });
+
+    it('serves live admin stats, customers, audit logs, pagination/sorting, formula-safe CSV export, and OpenAPI JSON', async () => {
+      // Create booking with formula-like customerName to verify CSV neutralization (CWE-1236)
+      await createConfirmedBooking({
+        roomId: rooms.suiteId,
+        customerName: '=CMD() Guest',
+        customerEmail: 'csv@example.com',
+        checkInDate: futureDate(12),
+        checkOutDate: futureDate(14),
+        bearerToken: guestAToken,
+      });
+
+      const statsRes = await request(app)
+        .get('/api/admin/stats')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(statsRes.status).toBe(200);
+      const statsData = (statsRes.body as SuccessEnvelope<AdminStatsResponse & { totalCustomers: number; recentBookings: unknown[] }>).data;
+      expect(statsData.totalBookings).toBe(1);
+      expect(statsData.totalCustomers).toBeGreaterThanOrEqual(2);
+      expect(statsData.recentBookings).toHaveLength(1);
+
+      const listRes = await request(app)
+        .get('/api/bookings?sortBy=totalAmount&sortDir=desc&page=1&limit=10')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(listRes.status).toBe(200);
+      expect((listRes.body as SuccessEnvelope<BookingResponse[], { total: number; page: number }>).meta?.total).toBe(1);
+
+      const customersRes = await request(app)
+        .get('/api/admin/customers')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(customersRes.status).toBe(200);
+      expect((customersRes.body as SuccessEnvelope<unknown[]>).data.length).toBeGreaterThanOrEqual(2);
+
+      const auditRes = await request(app)
+        .get('/api/admin/audit-logs?entityType=booking')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(auditRes.status).toBe(200);
+      expect((auditRes.body as SuccessEnvelope<unknown[]>).data.length).toBeGreaterThanOrEqual(1);
+
+      const csvRes = await request(app)
+        .get('/api/admin/bookings/export')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(csvRes.status).toBe(200);
+      expect(csvRes.headers['content-type']).toContain('text/csv');
+      expect(csvRes.text).toContain("'=CMD() Guest");
+
+      // OpenAPI JSON endpoint accessible locally
+      const openApiRes = await request(app).get('/api/docs/openapi.json');
+      expect(openApiRes.status).toBe(200);
+      expect((openApiRes.body as { openapi: string }).openapi).toBe('3.0.3');
+    });
+  });
 });
