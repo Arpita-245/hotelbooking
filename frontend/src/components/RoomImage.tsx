@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BedDouble } from 'lucide-react';
+import { getPictureSources } from '../lib/media';
 
 interface RoomImageProps {
   src: string;
@@ -7,11 +8,13 @@ interface RoomImageProps {
   className?: string;
   aspectClassName?: string;
   eager?: boolean;
+  highPriority?: boolean;
 }
 
 /**
- * Displays a local hotel image with a warm stone shimmer while loading
- * and a refined architectural fallback frame if the asset is not yet available.
+ * Renders local assets with automatic WebP <picture> negotiation,
+ * warm limestone shimmer while loading, explicit aspect ratio for zero CLS,
+ * and a refined coastal fallback frame if photography is unavailable.
  */
 export function RoomImage({
   src,
@@ -19,6 +22,7 @@ export function RoomImage({
   className = '',
   aspectClassName = 'aspect-[16/10]',
   eager = false,
+  highPriority = false,
 }: RoomImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -28,12 +32,17 @@ export function RoomImage({
     setFailed(false);
   }, [src]);
 
+  const { webpSrc, fallbackSrc } = getPictureSources(src);
+  const priorityProps = highPriority
+    ? ({ fetchpriority: 'high' } as Record<string, string>)
+    : {};
+
   return (
-    <div className={`relative overflow-hidden bg-stone-200 ${aspectClassName}`}>
+    <div className={`relative overflow-hidden bg-sand/70 ${aspectClassName}`}>
       {!loaded && !failed && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-stone-200 via-stone-100 to-stone-200"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-sand via-porcelain to-sand"
         />
       )}
 
@@ -41,30 +50,34 @@ export function RoomImage({
         <div
           role="img"
           aria-label={alt}
-          className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-stone-200 via-[#EAE4DA] to-stone-300 px-6 text-center text-stone-600"
+          className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-sand via-porcelain to-[#DED7C9] px-6 text-center text-ocean"
         >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-brass/40 bg-alabaster/70">
-            <BedDouble className="h-5 w-5 text-brass-text" strokeWidth={1.5} />
+          <div className="mb-3 flex h-11 w-11 items-center justify-center border border-bronze/50 bg-chalk/80">
+            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.4} />
           </div>
-          <span className="font-serif text-sm tracking-wide text-espresso/80">
+          <span className="font-serif text-base tracking-[0.06em] text-ocean">
             Aurelia Grand
           </span>
-          <span className="mt-1 text-[11px] uppercase tracking-[0.18em] text-mutedstone">
+          <span className="mt-1 text-[10px] uppercase tracking-[0.22em] text-slateink">
             Photography Preparing
           </span>
         </div>
       ) : (
-        <img
-          src={src}
-          alt={alt}
-          loading={eager ? 'eager' : 'lazy'}
-          decoding={eager ? 'sync' : 'async'}
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`h-full w-full object-cover transition-opacity duration-500 ${
-            loaded ? 'opacity-100' : 'opacity-0'
-          } ${className}`}
-        />
+        <picture className="block h-full w-full">
+          {webpSrc && <source srcSet={webpSrc} type="image/webp" />}
+          <img
+            src={fallbackSrc}
+            alt={alt}
+            loading={eager || highPriority ? 'eager' : 'lazy'}
+            decoding={eager || highPriority ? 'sync' : 'async'}
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            {...priorityProps}
+            className={`h-full w-full object-cover transition-opacity duration-500 ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            } ${className}`}
+          />
+        </picture>
       )}
     </div>
   );
