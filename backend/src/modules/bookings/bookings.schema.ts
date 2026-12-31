@@ -8,10 +8,9 @@ import {
 import { MAX_PG_INT } from '../../utils/sql';
 
 const emptyToUndefined = (value: unknown): unknown => {
-  if (typeof value === 'string' && value.trim() === '') {
-    return undefined;
-  }
-  return value;
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') return NaN;
+  return value.trim() === '' ? undefined : value;
 };
 
 const specialRequestsField = z
