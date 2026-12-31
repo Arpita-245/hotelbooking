@@ -1,0 +1,68 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { allowedOrigins } from './config/env';
+import { pingDatabase } from './db/pool';
+import { attachSession } from './middleware/auth';
+import { errorHandler } from './middleware/errorHandler';
+import { asyncHandler } from './middleware/validate';
+import { adminRouter } from './modules/admin/admin.routes';
+import { authRouter } from './modules/auth/auth.routes';
+import { bookingsRouter } from './modules/bookings/bookings.routes';
+import { roomsRouter } from './modules/rooms/rooms.routes';
+
+export function createApp(): Express {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Token'],
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(attachSession);
+
+  app.get(
+    '/api/health',
+    asyncHandler(async (_req, res) => {
+      await pingDatabase();
+      res.status(200).json({
+        data: {
+          status: 'ok',
+          database: 'connected',
+        },
+      });
+    }),
+  );
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/rooms', roomsRouter);
+  app.use('/api/bookings', bookingsRouter);
+  app.use('/api/admin', adminRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'API route not found.',
+      },
+    });
+  });
+
+  app.use(errorHandler);
+
+  return app;
+}
