@@ -30,3 +30,20 @@ export function removeBookingToken(referenceCode: string): void {
     // Ignore storage failures.
   }
 }
+
+export function clearAllBookingTokens(): void {
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(STORAGE_PREFIX)) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage failures.
+  }
+}
