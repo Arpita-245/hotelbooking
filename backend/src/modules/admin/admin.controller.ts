@@ -1,0 +1,93 @@
+import { parseOrThrow, type AsyncRequestHandler } from '../../middleware/validate';
+import { listBookingsQuerySchema } from '../bookings/bookings.schema';
+import * as bookingsService from '../bookings/bookings.service';
+import { listAuditLogsQuerySchema, listCustomersQuerySchema } from './admin.schema';
+import * as adminService from './admin.service';
+
+export const getStats: AsyncRequestHandler = async (_req, res) => {
+  const stats = await adminService.getAdminStats();
+  res.status(200).json({ data: stats });
+};
+
+export const getCustomers: AsyncRequestHandler = async (req, res) => {
+  const query = parseOrThrow(listCustomersQuerySchema, req.query);
+  const { customers, total } = await adminService.listCustomers(query);
+  res.status(200).json({
+    data: customers,
+    meta: {
+      count: customers.length,
+      total,
+      page: query.page,
+      limit: query.limit,
+      totalPages: Math.max(1, Math.ceil(total / query.limit)),
+    },
+  });
+};
+
+export const getAuditLogs: AsyncRequestHandler = async (req, res) => {
+  const query = parseOrThrow(listAuditLogsQuerySchema, req.query);
+  const { logs, total } = await adminService.listAuditLogs(query);
+  res.status(200).json({
+    data: logs,
+    meta: {
+      count: logs.length,
+      total,
+      page: query.page,
+      limit: query.limit,
+      totalPages: Math.max(1, Math.ceil(total / query.limit)),
+    },
+  });
+};
+
+export const exportBookingsCsv: AsyncRequestHandler = async (req, res) => {
+  const query = parseOrThrow(listBookingsQuerySchema, {
+    ...req.query,
+    page: 1,
+    limit: 5000,
+  });
+  const { bookings } = await bookingsService.listAllBookings(query, { maxLimit: 5000 });
+
+  const header = [
+    'ID',
+    'Reference Code',
+    'Status',
+    'Customer Name',
+    'Customer Email',
+    'Room Name',
+    'Room Type',
+    'Check-In',
+    'Check-Out',
+    'Nights',
+    'Guests',
+    'Rate Snapshot',
+    'Total Amount',
+    'Created At',
+  ].join(',');
+
+  const lines = bookings.map((b) =>
+    [
+      b.id,
+      b.referenceCode,
+      b.status,
+      b.customerName,
+      b.customerEmail,
+      b.roomName,
+      b.roomType,
+      b.checkInDate,
+      b.checkOutDate,
+      b.nights,
+      b.guests,
+      b.pricePerNightSnapshot.toFixed(2),
+      b.totalAmount.toFixed(2),
+      b.createdAt,
+    ]
+      .map(adminService.escapeCsvCell)
+      .join(','),
+  );
+
+  const csv = [header, ...lines].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="aurelia-bookings.csv"');
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).send(csv);
+};
