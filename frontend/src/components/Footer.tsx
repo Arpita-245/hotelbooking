@@ -6,26 +6,25 @@ export function Footer() {
   const year = new Date().getUTCFullYear();
 
   return (
-    <footer className="no-print border-t border-stoneborder bg-espresso text-alabaster">
+    <footer className="no-print border-t border-limestone/20 bg-ocean text-porcelain">
       <div className="editorial-container py-16 lg:py-20">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <BrandLogo inverted />
-            <p className="mt-5 max-w-sm text-sm leading-relaxed text-alabaster/75">
-              An intimate sanctuary of travertine stone, warm oak, and unhurried
-              service — conceived for travellers who value architectural calm and
-              thoughtful hospitality.
+            <p className="mt-6 max-w-sm text-sm leading-[1.8] text-porcelain/75">
+              Limestone architecture, open horizon terraces, and quiet residences along the
+              waterfront promenade. Direct reservations with transparent nightly rates.
             </p>
           </div>
 
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.22em] text-brass">
-              Explore
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
+              Directory
             </h3>
-            <ul className="mt-5 space-y-3 text-sm text-alabaster/80">
+            <ul className="mt-5 space-y-3 text-sm text-porcelain/80">
               <li>
                 <Link to="/" className="transition-colors hover:text-white">
-                  Home
+                  Sanctuary Home
                 </Link>
               </li>
               <li>
@@ -45,48 +44,48 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/admin" className="transition-colors hover:text-white">
-                  Staff Management
+                  Staff Console
                 </Link>
               </li>
             </ul>
           </div>
 
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.22em] text-brass">
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
               Concierge Desk
             </h3>
-            <ul className="mt-5 space-y-3.5 text-sm text-alabaster/80">
+            <ul className="mt-5 space-y-3.5 text-sm text-porcelain/80">
               <li className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
-                <span>248 Belvedere Terrace, Geneva Quarter</span>
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
+                <span>Harbor Pavilion, Coastal Promenade</span>
               </li>
               <li className="flex items-center gap-3">
-                <Phone className="h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
+                <Phone className="h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
                 <span className="tabular-nums">+41 22 555 0194</span>
               </li>
               <li className="flex items-center gap-3">
-                <Mail className="h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
+                <Mail className="h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
                 <span>concierge@aureliagrand.com</span>
               </li>
             </ul>
           </div>
 
           <div className="lg:col-span-2">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.22em] text-brass">
-              Stay Hours
+            <h3 className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-bronze">
+              Arrival Hours
             </h3>
-            <ul className="mt-5 space-y-3 text-sm text-alabaster/80">
+            <ul className="mt-5 space-y-3 text-sm text-porcelain/80">
               <li className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-brass" strokeWidth={1.6} />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-bronze" strokeWidth={1.5} />
                 <div>
-                  <p className="text-xs uppercase tracking-[0.14em] text-alabaster/60">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-porcelain/60">
                     Check-in
                   </p>
                   <p className="tabular-nums">From 3:00 PM</p>
                 </div>
               </li>
               <li className="pl-6">
-                <p className="text-xs uppercase tracking-[0.14em] text-alabaster/60">
+                <p className="text-[10px] uppercase tracking-[0.18em] text-porcelain/60">
                   Check-out
                 </p>
                 <p className="tabular-nums">Until 11:00 AM</p>
@@ -95,10 +94,10 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-3 border-t border-alabaster/15 pt-8 text-xs text-alabaster/65 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-14 flex flex-col gap-3 border-t border-porcelain/15 pt-8 text-xs text-porcelain/65 sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {year} Aurelia Grand Hotel. All rights reserved.</p>
           <p className="tracking-[0.08em]">
-            Direct Reservations &middot; Best Available Rate Guarantee
+            Direct Reservations &middot; Protected Reference Access
           </p>
         </div>
       </div>
