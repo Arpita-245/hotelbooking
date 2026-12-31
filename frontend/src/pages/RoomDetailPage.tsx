@@ -7,6 +7,7 @@ import { PageLoader } from '../components/LoadingSkeleton';
 import { MagneticButton } from '../components/MagneticButton';
 import { RoomImage } from '../components/RoomImage';
 import { AvailabilityBadge } from '../components/StatusBadge';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { api, ApiClientError } from '../lib/api';
 import { addDaysISO, diffNights, formatDateRange, isValidISODate, todayISO } from '../lib/dates';
 import { calculateStayTotal, formatCurrencyExact, pluralize } from '../lib/format';
@@ -22,6 +23,7 @@ export function RoomDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   const heroWrapRef = useRef<HTMLDivElement>(null);
+  const prefersReduced = usePrefersReducedMotion();
 
   const initialCheckIn = searchParams.get('checkIn') ?? '';
   const initialCheckOut = searchParams.get('checkOut') ?? '';
@@ -71,18 +73,23 @@ export function RoomDetailPage() {
   }, [numericId]);
 
   useEffect(() => {
-    if (!room || !heroWrapRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!room || !heroWrapRef.current || prefersReduced) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         heroWrapRef.current,
         { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.03 },
-        { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.05, ease: 'power3.out' },
+        {
+          clipPath: 'inset(0% 0% 0% 0%)',
+          scale: 1,
+          duration: 0.95,
+          ease: 'power3.out',
+          clearProps: 'clipPath,transform',
+        },
       );
     }, heroWrapRef);
     return () => ctx.revert();
-  }, [room]);
+  }, [room, prefersReduced]);
 
   if (loading) {
     return <PageLoader label="Loading residence details" />;
@@ -118,43 +125,43 @@ export function RoomDetailPage() {
   const bookHref = `/book?${bookQuery.toString()}`;
 
   return (
-    <div className="py-10 lg:py-16">
+    <div className="subpage-shell">
       <div className="editorial-container">
         <Link
           to="/rooms"
-          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-slateink transition-colors hover:text-ocean"
+          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-slateink transition-colors hover:text-ocean"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           Back to All Residences
         </Link>
 
         {/* Expansive Hero Photo with GSAP Clip Reveal */}
-        <div ref={heroWrapRef} className="mt-6 overflow-hidden border border-limestone bg-sand">
+        <div ref={heroWrapRef} className="mt-5 overflow-hidden border border-limestone bg-sand">
           <RoomImage
             src={room.imageUrl}
             alt={`${room.name} interior view`}
-            aspectClassName="aspect-[16/9] max-h-[58vh] w-full"
+            aspectClassName="aspect-[16/10] sm:aspect-[16/9] max-h-[44vh] min-h-[240px] w-full"
             eager
             highPriority
           />
         </div>
 
         {/* Content & Sticky Reservation Panel */}
-        <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-12 lg:col-span-7">
-            <div className="border-b border-limestone pb-10">
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:mt-10 lg:grid-cols-12 lg:items-start lg:gap-10">
+          <div className="space-y-9 lg:col-span-7">
+            <div className="border-b border-limestone pb-8">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="editorial-eyebrow">{room.roomType}</span>
                 {!room.isAvailable && <AvailabilityBadge isAvailable={false} />}
               </div>
-              <h1 className="mt-3 font-serif text-5xl leading-[1.03] text-ocean sm:text-6xl">
+              <h1 className="mt-2.5 font-serif text-4xl leading-[1.04] text-ocean sm:text-5xl">
                 {room.name}
               </h1>
 
               {/* Horizontal Architectural Specs Ledger */}
-              <dl className="mt-8 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                <div className="py-4 sm:pr-6">
-                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dl className="mt-6 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="py-3.5 sm:pr-5">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.16em] text-slateink">
                     Capacity
                   </dt>
                   <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-ocean tabular-nums">
@@ -162,16 +169,16 @@ export function RoomDetailPage() {
                     Up to {pluralize(room.maxGuests, 'guest')}
                   </dd>
                 </div>
-                <div className="py-4 sm:px-6">
-                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                <div className="py-3.5 sm:px-5">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.16em] text-slateink">
                     Nightly Rate
                   </dt>
                   <dd className="mt-1 font-serif text-2xl leading-none text-ocean lining-nums tabular-nums">
                     {formatCurrencyExact(room.pricePerNight)}
                   </dd>
                 </div>
-                <div className="py-4 sm:pl-6">
-                  <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+                <div className="py-3.5 sm:pl-5">
+                  <dt className="text-[11px] font-medium uppercase tracking-[0.16em] text-slateink">
                     Stay Hours
                   </dt>
                   <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-ocean tabular-nums">
@@ -181,7 +188,7 @@ export function RoomDetailPage() {
                 </div>
               </dl>
 
-              <p className="mt-8 text-base leading-[1.9] text-slateink">
+              <p className="mt-6 text-sm leading-[1.85] text-slateink sm:text-base">
                 {room.description}
               </p>
             </div>
@@ -189,15 +196,15 @@ export function RoomDetailPage() {
             {/* Amenities */}
             <div>
               <p className="editorial-eyebrow">Residence Appointments</p>
-              <h2 className="mt-2 font-serif text-3xl text-ocean">Included Amenities</h2>
+              <h2 className="mt-1.5 font-serif text-3xl text-ocean">Included Amenities</h2>
               {room.amenities.length > 0 ? (
-                <ul className="mt-6 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-2 sm:gap-x-8">
+                <ul className="mt-5 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-2 sm:gap-x-8">
                   {room.amenities.map((amenity) => (
                     <li
                       key={amenity}
-                      className="flex items-center gap-3 py-3.5 text-sm text-ocean"
+                      className="flex items-center gap-3 py-3 text-sm text-ocean"
                     >
-                      <Check className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.6} />
+                      <Check className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.5} />
                       <span>{amenity}</span>
                     </li>
                   ))}
@@ -210,7 +217,7 @@ export function RoomDetailPage() {
             </div>
 
             {/* Non-PII Upcoming Reserved Dates */}
-            <div className="border-t border-limestone pt-10">
+            <div className="border-t border-limestone pt-8">
               <div className="flex items-center gap-2.5">
                 <CalendarX2 className="h-5 w-5 text-terracotta" strokeWidth={1.5} />
                 <h2 className="font-serif text-3xl text-ocean">Upcoming Reserved Dates</h2>
@@ -221,18 +228,18 @@ export function RoomDetailPage() {
               </p>
 
               {room.bookedRanges.length === 0 ? (
-                <p className="mt-5 border-l-2 border-confirmed-ink bg-confirmed-bg px-4 py-3 text-sm text-confirmed-ink">
+                <p className="mt-4 border-l-2 border-confirmed-ink bg-confirmed-bg px-4 py-3 text-sm text-confirmed-ink">
                   No upcoming reserved dates on record for this residence.
                 </p>
               ) : (
-                <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <ul className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {room.bookedRanges.map((range, idx) => (
                     <li
                       key={`${range.checkInDate}-${range.checkOutDate}-${idx}`}
-                      className="flex items-center justify-between border border-limestone bg-chalk px-4 py-3 text-sm text-ocean tabular-nums"
+                      className="flex items-center justify-between border border-limestone bg-chalk px-4 py-2.5 text-sm text-ocean tabular-nums"
                     >
                       <span>{formatDateRange(range.checkInDate, range.checkOutDate)}</span>
-                      <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-slateink">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                         Reserved
                       </span>
                     </li>
@@ -244,13 +251,13 @@ export function RoomDetailPage() {
 
           {/* Sticky Reservation Panel */}
           <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reserve this residence">
-            <div className="border border-limestone bg-chalk p-7 shadow-card sm:p-9">
-              <div className="flex items-baseline justify-between border-b border-limestone pb-5">
+            <div className="border border-limestone bg-chalk p-6 shadow-card sm:p-7">
+              <div className="flex items-baseline justify-between border-b border-limestone pb-4">
                 <div>
                   <span className="font-serif text-4xl text-ocean lining-nums tabular-nums">
                     {formatCurrencyExact(room.pricePerNight)}
                   </span>
-                  <span className="ml-2 text-[10px] uppercase tracking-[0.2em] text-slateink">
+                  <span className="ml-2 text-[11px] uppercase tracking-[0.16em] text-slateink">
                     / night
                   </span>
                 </div>
@@ -259,9 +266,9 @@ export function RoomDetailPage() {
                 </span>
               </div>
 
-              <div className="mt-7 space-y-5">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div>
+              <div className="mt-6 space-y-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
                     <label htmlFor="detail-check-in" className="editorial-label">
                       Check-In
                     </label>
@@ -280,7 +287,7 @@ export function RoomDetailPage() {
                       className="editorial-input-underline tabular-nums"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="detail-check-out" className="editorial-label">
                       Check-Out
                     </label>
@@ -323,7 +330,7 @@ export function RoomDetailPage() {
                       <span>{formatCurrencyExact(estimate)}</span>
                     </div>
                     <div className="mt-2.5 flex items-baseline justify-between">
-                      <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-ocean">
                         Estimated Total
                       </span>
                       <span className="font-serif text-3xl text-ocean lining-nums tabular-nums">
