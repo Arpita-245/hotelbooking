@@ -18,45 +18,67 @@ interface NavItem {
   hashTarget?: string;
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    setReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
 export function Navbar() {
   const { user, logout } = useAuth();
   const { scrollTo } = useSmoothScroll();
   const location = useLocation();
   const navigate = useNavigate();
+  const prefersReduced = usePrefersReducedMotion();
 
   const isHome = location.pathname === '/';
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [porcelainReady, setPorcelainReady] = useState(!isHome);
 
   const shellRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
 
-  const inverted = isHome && !isScrolled && !drawerOpen;
+  // Flip dark ocean ink ONLY once the porcelain capsule fill is >= 85% opaque.
+  const inverted = isHome && !porcelainReady && !drawerOpen;
 
-  // GSAP ScrollTrigger controls ONLY outer capsule geometry, surface tint, and progress bar.
   useEffect(() => {
     const shell = shellRef.current;
     const progress = progressRef.current;
     if (!shell) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Reset baseline when route changes
+    const alreadyScrolled = window.scrollY > 74;
+    setIsScrolled(alreadyScrolled);
+    setPorcelainReady(!isHome || alreadyScrolled);
 
-    const applyCompactState = (scrolledNow: boolean) => {
-      setIsScrolled(scrolledNow);
-    };
-
-    const stState = ScrollTrigger.create({
-      start: 64,
+    const stReduced = ScrollTrigger.create({
+      start: 74,
       end: 'max',
-      onEnter: () => applyCompactState(true),
-      onLeaveBack: () => applyCompactState(false),
+      onEnter: () => {
+        setIsScrolled(true);
+        setPorcelainReady(true);
+      },
+      onLeaveBack: () => {
+        setIsScrolled(false);
+        setPorcelainReady(!isHome);
+      },
     });
-
-    // Check immediately in case route mounts while already scrolled
-    applyCompactState(window.scrollY > 64);
 
     let ctx: gsap.Context | null = null;
     if (!prefersReduced) {
@@ -79,6 +101,7 @@ export function Navbar() {
         }
 
         const mm = gsap.matchMedia();
+        // Rapid background fill (10 -> 85px) guarantees high contrast throughout morph
         mm.add('(min-width: 1024px)', () => {
           gsap.fromTo(
             shell,
@@ -86,32 +109,37 @@ export function Navbar() {
               marginTop: 0,
               maxWidth: '100%',
               borderRadius: 0,
-              paddingLeft: 48,
-              paddingRight: 48,
+              paddingLeft: 32,
+              paddingRight: 32,
               height: 82,
               backgroundColor: isHome
                 ? 'rgba(14, 36, 51, 0)'
-                : 'rgba(247, 246, 242, 0.92)',
+                : 'rgba(247, 246, 242, 0.96)',
               borderColor: isHome
                 ? 'rgba(255, 255, 255, 0.16)'
-                : 'rgba(227, 223, 213, 0.9)',
+                : 'rgba(227, 223, 213, 1)',
               boxShadow: '0 0 0 0 rgba(14, 36, 51, 0)',
             },
             {
               marginTop: 14,
               maxWidth: '1120px',
               borderRadius: 9999,
-              paddingLeft: 28,
+              paddingLeft: 26,
               paddingRight: 20,
               height: 60,
-              backgroundColor: 'rgba(247, 246, 242, 0.92)',
+              backgroundColor: 'rgba(247, 246, 242, 0.96)',
               borderColor: 'rgba(227, 223, 213, 1)',
               boxShadow: '0 14px 40px -18px rgba(14, 36, 51, 0.24)',
               ease: 'power2.out',
               scrollTrigger: {
                 start: 10,
-                end: 150,
-                scrub: 0.35,
+                end: 85,
+                scrub: 0.2,
+                onUpdate: (self) => {
+                  const ready = !isHome || self.progress >= 0.85;
+                  setPorcelainReady(ready);
+                  setIsScrolled(self.progress >= 0.7);
+                },
               },
             },
           );
@@ -129,7 +157,7 @@ export function Navbar() {
               height: 70,
               backgroundColor: isHome
                 ? 'rgba(14, 36, 51, 0)'
-                : 'rgba(247, 246, 242, 0.95)',
+                : 'rgba(247, 246, 242, 0.96)',
               borderColor: isHome
                 ? 'rgba(255, 255, 255, 0.14)'
                 : 'rgba(227, 223, 213, 1)',
@@ -142,14 +170,19 @@ export function Navbar() {
               paddingLeft: 18,
               paddingRight: 14,
               height: 56,
-              backgroundColor: 'rgba(247, 246, 242, 0.95)',
+              backgroundColor: 'rgba(247, 246, 242, 0.96)',
               borderColor: 'rgba(227, 223, 213, 1)',
               boxShadow: '0 12px 30px -18px rgba(14, 36, 51, 0.26)',
               ease: 'power2.out',
               scrollTrigger: {
                 start: 10,
-                end: 120,
-                scrub: 0.35,
+                end: 80,
+                scrub: 0.2,
+                onUpdate: (self) => {
+                  const ready = !isHome || self.progress >= 0.85;
+                  setPorcelainReady(ready);
+                  setIsScrolled(self.progress >= 0.7);
+                },
               },
             },
           );
@@ -158,10 +191,10 @@ export function Navbar() {
     }
 
     return () => {
-      stState.kill();
+      stReduced.kill();
       ctx?.revert();
     };
-  }, [isHome]);
+  }, [isHome, prefersReduced]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -215,38 +248,30 @@ export function Navbar() {
     { label: user?.role === 'admin' ? 'Management' : 'Staff', to: '/admin' },
   ];
 
-  const handleNavClick = (item: NavItem, event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (item.hashTarget && isHome) {
-      event.preventDefault();
-      scrollTo(item.hashTarget, false);
-    }
-  };
-
   const handleLogout = async () => {
     await logout();
     navigate('/');
   };
+
+  // Solid baseline Tailwind state prevents any unstyled flash before GSAP attaches
+  const baselineShellClasses = isScrolled
+    ? 'mt-2.5 lg:mt-3.5 h-[56px] lg:h-[60px] max-w-[94%] lg:max-w-[1120px] rounded-full border-limestone bg-porcelain/95 px-4 lg:px-6 shadow-capsule backdrop-blur-md'
+    : isHome
+      ? 'h-[70px] lg:h-[82px] max-w-full border-white/15 bg-transparent px-5 lg:px-8 xl:px-12'
+      : 'h-[70px] lg:h-[82px] max-w-full border-limestone bg-porcelain/95 px-5 lg:px-8 xl:px-12 backdrop-blur-md';
 
   return (
     <>
       <header className="no-print pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-0">
         <div
           ref={shellRef}
-          className={`pointer-events-auto relative mx-auto flex w-full items-center justify-between gap-4 overflow-hidden border transition-[backdrop-filter] duration-300 ${
-            isScrolled ? 'backdrop-blur-md' : isHome ? 'backdrop-blur-0' : 'backdrop-blur-md'
-          } ${
-            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-              ? ''
-              : isScrolled
-                ? 'mt-3 h-[60px] max-w-[1120px] rounded-full border-limestone bg-porcelain/95 px-6 shadow-capsule'
-                : isHome
-                  ? 'h-[82px] max-w-full border-white/15 bg-transparent px-5 lg:px-12'
-                  : 'h-[82px] max-w-full border-limestone bg-porcelain/95 px-5 lg:px-12'
+          className={`pointer-events-auto relative mx-auto flex w-full items-center justify-between gap-3 overflow-hidden border transition-[backdrop-filter] duration-200 ${baselineShellClasses} ${
+            porcelainReady || !isHome ? 'backdrop-blur-md' : 'backdrop-blur-0'
           }`}
         >
           {/* Logo Segment */}
           <div
-            className={`flex shrink-0 items-center pr-4 lg:border-r lg:pr-7 transition-colors duration-300 ${
+            className={`flex shrink-0 items-center lg:border-r lg:pr-5 xl:pr-7 transition-colors duration-200 ${
               isScrolled
                 ? 'border-transparent'
                 : inverted
@@ -254,32 +279,30 @@ export function Navbar() {
                   : 'border-limestone'
             }`}
           >
-            <Link to="/" aria-label="Aurelia Grand Hotel home" className="shrink-0">
+            <Link to="/" aria-label="Aurelia Grand Hotel home" className="shrink-0 whitespace-nowrap">
               <BrandLogo inverted={inverted} compact={isScrolled} />
             </Link>
           </div>
 
           {/* Center Architectural Navigation */}
-          <nav aria-label="Primary" className="hidden items-center gap-7 lg:flex">
+          <nav aria-label="Primary" className="hidden items-center lg:flex lg:gap-4 xl:gap-7">
             {navItems.map((item) => {
-              const isHashItem = Boolean(item.hashTarget);
-              if (isHashItem) {
+              if (item.hashTarget) {
                 return (
                   <a
                     key={item.to}
                     href={item.to}
                     onClick={(e) => {
+                      e.preventDefault();
                       if (isHome) {
-                        e.preventDefault();
                         scrollTo(item.hashTarget ?? '#experiences', false);
                       } else {
-                        e.preventDefault();
                         navigate(item.to);
                       }
                     }}
-                    className={`group relative py-1 text-[10px] font-medium uppercase tracking-[0.2em] transition-colors duration-300 ${
+                    className={`group relative whitespace-nowrap py-1 text-[10.5px] font-medium uppercase tracking-[0.17em] transition-colors duration-200 xl:text-[10px] xl:tracking-[0.2em] ${
                       inverted
-                        ? 'text-porcelain/85 hover:text-white'
+                        ? 'text-porcelain/90 hover:text-white'
                         : 'text-slateink hover:text-ocean'
                     }`}
                   >
@@ -299,13 +322,12 @@ export function Navbar() {
                   key={item.to}
                   to={item.to}
                   end={item.end}
-                  onClick={(e) => handleNavClick(item, e)}
                   className={({ isActive }) =>
-                    `group relative py-1 text-[10px] font-medium uppercase tracking-[0.2em] transition-colors duration-300 ${
+                    `group relative whitespace-nowrap py-1 text-[10.5px] font-medium uppercase tracking-[0.17em] transition-colors duration-200 xl:text-[10px] xl:tracking-[0.2em] ${
                       inverted
                         ? isActive
                           ? 'text-white'
-                          : 'text-porcelain/85 hover:text-white'
+                          : 'text-porcelain/90 hover:text-white'
                         : isActive
                           ? 'text-ocean'
                           : 'text-slateink hover:text-ocean'
@@ -341,7 +363,7 @@ export function Navbar() {
 
           {/* Right Auth & Reserve Segment */}
           <div
-            className={`hidden items-center gap-4 pl-4 lg:flex lg:border-l lg:pl-7 transition-colors duration-300 ${
+            className={`hidden shrink-0 items-center lg:flex lg:gap-3 lg:border-l lg:pl-5 xl:gap-4 xl:pl-7 transition-colors duration-200 ${
               isScrolled
                 ? 'border-transparent'
                 : inverted
@@ -350,10 +372,10 @@ export function Navbar() {
             }`}
           >
             {user ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Link
                   to={user.role === 'admin' ? '/admin' : '/bookings'}
-                  className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-medium transition-colors duration-300 ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
                     isScrolled ? 'rounded-full' : 'rounded-none'
                   } ${
                     inverted
@@ -366,7 +388,7 @@ export function Navbar() {
                   ) : (
                     <User className="h-3.5 w-3.5" />
                   )}
-                  <span className="max-w-[110px] truncate">
+                  <span className="max-w-[84px] truncate xl:max-w-[110px]">
                     {user.fullName.split(' ')[0]}
                   </span>
                 </Link>
@@ -377,7 +399,7 @@ export function Navbar() {
                   title="Sign out"
                   className={`p-1.5 transition-colors ${
                     inverted
-                      ? 'text-porcelain/80 hover:text-white'
+                      ? 'text-porcelain/85 hover:text-white'
                       : 'text-slateink hover:text-ocean'
                   }`}
                 >
@@ -387,9 +409,9 @@ export function Navbar() {
             ) : (
               <Link
                 to="/login"
-                className={`text-[10px] font-medium uppercase tracking-[0.2em] transition-colors duration-300 ${
+                className={`whitespace-nowrap text-[10.5px] font-medium uppercase tracking-[0.17em] transition-colors duration-200 xl:text-[10px] xl:tracking-[0.2em] ${
                   inverted
-                    ? 'text-porcelain/85 hover:text-white'
+                    ? 'text-porcelain/90 hover:text-white'
                     : 'text-slateink hover:text-ocean'
                 }`}
               >
@@ -400,11 +422,11 @@ export function Navbar() {
             <MagneticButton strength={0.18}>
               <Link
                 to="/rooms"
-                className={`inline-flex items-center justify-center px-5 py-2.5 text-[10px] font-medium uppercase tracking-[0.2em] transition-all duration-300 ${
+                className={`inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-[10.5px] font-medium uppercase tracking-[0.17em] transition-all duration-200 xl:px-5 xl:py-2.5 xl:text-[10px] xl:tracking-[0.2em] ${
                   isScrolled ? 'rounded-full' : 'rounded-none'
                 } ${
                   inverted
-                    ? 'border border-porcelain/70 bg-transparent text-porcelain hover:bg-porcelain hover:text-ocean'
+                    ? 'border border-porcelain/75 bg-transparent text-porcelain hover:bg-porcelain hover:text-ocean'
                     : 'bg-ocean text-porcelain hover:bg-terracotta'
                 }`}
               >
@@ -419,7 +441,7 @@ export function Navbar() {
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
-            className={`inline-flex h-9 w-9 items-center justify-center border transition-colors lg:hidden ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border transition-colors lg:hidden ${
               isScrolled ? 'rounded-full' : 'rounded-none'
             } ${
               inverted
@@ -442,7 +464,7 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Drawer (Framer Motion AnimatePresence) */}
+      {/* Mobile Drawer */}
       <AnimatePresence>
         {drawerOpen && (
           <div
@@ -488,7 +510,7 @@ export function Navbar() {
                   end
                   className={({ isActive }) =>
                     `py-4 font-serif text-2xl transition-colors ${
-                      isActive ? 'text-terracotta-text italic' : 'text-ocean hover:text-terracotta-text'
+                      isActive ? 'italic text-terracotta-text' : 'text-ocean hover:text-terracotta-text'
                     }`
                   }
                 >
@@ -522,7 +544,7 @@ export function Navbar() {
                       className={({ isActive }) =>
                         `py-4 font-serif text-2xl transition-colors ${
                           isActive
-                            ? 'text-terracotta-text italic'
+                            ? 'italic text-terracotta-text'
                             : 'text-ocean hover:text-terracotta-text'
                         }`
                       }
