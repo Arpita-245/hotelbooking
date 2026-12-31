@@ -27,12 +27,12 @@
 
 ### Phase 2 — Active Parallel Streams
 
-#### Agent 01 — Database Engineer (`database/`)
-- [ ] `database/schema.sql` (`btree_gist`, `rooms`, `users`, `bookings`, `EXCLUDE USING gist`, `CHECK`, generated `nights`, indexes, triggers)
-- [ ] `database/seed.sql` (8 realistic rooms matching `ARCHITECTURE.md` image paths + 4 non-overlapping sample bookings incl. 1 cancelled)
-- [ ] `database/verify.sql` (table counts, constraints, rolled-back overlap test proving `23P01`)
-- [ ] `database/README.md` (setup & verification commands)
-- [ ] Create `hotel_booking` & `hotel_booking_test` DBs, apply schema + seed, run `verify.sql`
+#### Agent 01 — Database Engineer (`database/`) ✅ COMPLETE
+- [x] `database/schema.sql` (`btree_gist`, `rooms`, `users`, `bookings`, `EXCLUDE USING gist`, `CHECK`, generated `nights`, indexes, triggers)
+- [x] `database/seed.sql` (8 realistic rooms matching `ARCHITECTURE.md` image paths + 4 non-overlapping sample bookings incl. 1 cancelled)
+- [x] `database/verify.sql` (table counts, constraints, rolled-back overlap test proving `23P01`, back-to-back, cancel+rebook, `23514`, `23505`)
+- [x] `database/README.md` (setup & verification commands)
+- [x] Create `hotel_booking` & `hotel_booking_test` DBs, apply schema + seed (verified idempotent), run `verify.sql` — ALL PASS
 
 #### Agent 02 — Backend Engineer (`backend/` excluding `backend/tests/`)
 - [ ] Scaffold `package.json`, `tsconfig.json`, `vitest.config.ts`, `.env.example`, create local `.env` (gitignored), install deps

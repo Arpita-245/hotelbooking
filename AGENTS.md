@@ -46,7 +46,12 @@ Local PostgreSQL binary path (Homebrew keg-only): `/opt/homebrew/opt/postgresql@
 7. **Media reservation:** `frontend/public/images/` is exclusively owned by Media Generation (`image-generator`). Agent 03 references `/images/*.png` paths from `ARCHITECTURE.md` without writing files into `frontend/public/images/`.
 8. **Scope discipline:** Finish core mandatory + security + P1 features cleanly before optional polish. Avoid unnecessary packages or abstractions; keep code clean and easy for an intern to explain.
 9. **Verification before reporting done:** Every write agent must run its own checks (`psql` verification for Agent 01, `tsc --noEmit && npm run build` for Agents 02 & 03, `vitest` + E2E report for Agent 04) and return exact pass/fail output.
-10. **No external publish:** Do not push to GitHub or deploy externally without explicit user approval.
+10. **Module-wise Git commits & pushes (Coordinator-only):**
+    - Create small, meaningful, atomic commits for each verified feature, module, fix, or improvement. Never bundle unrelated changes into one large commit.
+    - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`), with optional scopes (`feat(db):`, `feat(api):`, `feat(ui):`, `test(api):`).
+    - **Only the Coordinator (Orchestrator)** runs `git add`, `git commit`, and `git push` to prevent index/lock conflicts between parallel subagents.
+    - Push incrementally after each verified module once a Git remote is configured (never push secrets, `.env` files, or `node_modules/`).
+    - Do not deploy externally without explicit user approval.
 
 ---
 
