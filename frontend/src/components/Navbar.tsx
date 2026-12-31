@@ -38,6 +38,7 @@ export function Navbar() {
   const isHome = location.pathname === '/';
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [isScrolled, setIsScrolled] = useState(() =>
     typeof window !== 'undefined' ? window.scrollY >= 32 : false,
   );
@@ -257,8 +258,14 @@ export function Navbar() {
   ];
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/');
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      navigate('/');
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -427,10 +434,11 @@ export function Navbar() {
                 </Link>
                 <button
                   type="button"
+                  disabled={signingOut}
                   onClick={() => void handleLogout()}
                   aria-label="Sign out"
                   title="Sign out"
-                  className={`p-1.5 transition-colors duration-300 ${
+                  className={`p-1.5 transition-colors duration-300 disabled:opacity-40 ${
                     inverted
                       ? 'text-porcelain/85 hover:text-white'
                       : 'text-slateink hover:text-ocean'
@@ -592,20 +600,28 @@ export function Navbar() {
               <div className="mt-auto space-y-3 border-t border-limestone pt-5">
                 {user ? (
                   <>
-                    <div className="pb-1">
+                    <Link
+                      to="/profile"
+                      className="block pb-1 transition-colors hover:text-terracotta-text"
+                    >
                       <p className="text-xs font-medium text-ocean">{user.fullName}</p>
                       <p className="truncate text-xs text-slateink">{user.email}</p>
                       <p className="mt-1 text-[11px] uppercase tracking-[0.16em] text-terracotta-text">
                         {user.role === 'admin' ? 'Staff Administrator' : 'Guest Account'}
                       </p>
-                    </div>
+                    </Link>
+                    <Link to="/profile" className="btn-secondary w-full">
+                      <User className="h-4 w-4" strokeWidth={1.5} />
+                      Account Profile
+                    </Link>
                     <button
                       type="button"
+                      disabled={signingOut}
                       onClick={() => void handleLogout()}
-                      className="btn-secondary w-full"
+                      className="btn-secondary w-full disabled:opacity-50"
                     >
                       <LogOut className="h-4 w-4" strokeWidth={1.5} />
-                      Sign Out
+                      {signingOut ? 'Signing Out...' : 'Sign Out'}
                     </button>
                   </>
                 ) : (
