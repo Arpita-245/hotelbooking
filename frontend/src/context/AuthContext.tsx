@@ -22,9 +22,21 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const SESSION_HINT_COOKIE = 'agh_has_session=1';
+
+function hasSessionHintCookie(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.cookie.split(';').some((part) => part.trim() === SESSION_HINT_COOKIE);
+}
+
+function clearSessionHintCookie(): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = 'agh_has_session=; Path=/; Max-Age=0; SameSite=Lax';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => hasSessionHintCookie());
   const authSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -36,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch {
       if (seq === authSeqRef.current) {
+        clearSessionHintCookie();
         setUser(null);
       }
     } finally {
@@ -46,6 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!hasSessionHintCookie()) {
+      setLoading(false);
+      return;
+    }
     void refresh();
   }, [refresh]);
 
@@ -70,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      clearSessionHintCookie();
       setUser(null);
       setLoading(false);
     }
