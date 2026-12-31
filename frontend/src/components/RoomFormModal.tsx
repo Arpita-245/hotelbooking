@@ -4,6 +4,7 @@ import { ROOM_TYPES, SEED_IMAGE_OPTIONS } from '../lib/format';
 import type { Room, RoomType, UpsertRoomPayload } from '../types/api';
 import { ErrorBanner } from './ErrorBanner';
 import { RoomImage } from './RoomImage';
+import { useSmoothScroll } from './SmoothScroll';
 
 interface RoomFormModalProps {
   open: boolean;
@@ -37,6 +38,7 @@ export function RoomFormModal({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const submittingRef = useRef(submitting);
+  const { pause, resume } = useSmoothScroll();
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -75,9 +77,10 @@ export function RoomFormModal({
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    pause();
 
     requestAnimationFrame(() => {
-      closeBtnRef.current?.focus();
+      closeBtnRef.current?.focus({ preventScroll: true });
     });
 
     const onKey = (e: KeyboardEvent) => {
@@ -108,9 +111,10 @@ export function RoomFormModal({
     return () => {
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
-      previouslyFocused?.focus();
+      resume();
+      previouslyFocused?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, pause, resume]);
 
   if (!open) return null;
 
@@ -167,6 +171,7 @@ export function RoomFormModal({
       aria-labelledby="room-form-modal-title"
     >
       <div
+        data-lenis-prevent
         className="absolute inset-0 bg-ocean-deep/60 backdrop-blur-[2px] animate-fade-only"
         onClick={() => {
           if (!submitting) onClose();
