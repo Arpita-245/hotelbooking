@@ -104,7 +104,7 @@ export async function findUpcomingBookedRanges(roomId: number): Promise<BookedRa
      FROM bookings
      WHERE room_id = $1
        AND status = 'confirmed'
-       AND check_out_date >= $2::date
+       AND check_out_date > $2::date
      ORDER BY check_in_date ASC`,
     [roomId, todayUtc],
   );
