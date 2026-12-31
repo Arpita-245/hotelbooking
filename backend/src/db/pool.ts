@@ -5,8 +5,13 @@ import { env } from '../config/env';
 types.setTypeParser(1082, (value: string) => value);
 
 const connectionString =
-  env.NODE_ENV === 'test' && env.TEST_DATABASE_URL
-    ? env.TEST_DATABASE_URL
+  env.NODE_ENV === 'test'
+    ? (() => {
+        if (!env.TEST_DATABASE_URL) {
+          throw new Error('TEST_DATABASE_URL is required when NODE_ENV=test');
+        }
+        return env.TEST_DATABASE_URL;
+      })()
     : env.DATABASE_URL;
 
 export const pool = new Pool({
@@ -14,6 +19,10 @@ export const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
+});
+
+pool.on('error', (err) => {
+  console.error('Unexpected idle PostgreSQL client error:', err.message);
 });
 
 export async function pingDatabase(): Promise<void> {
