@@ -252,6 +252,7 @@ export function ConfirmationPage() {
   if (error || !booking) {
     return (
       <div className="editorial-container py-16">
+        <h1 className="mb-5 font-serif text-4xl text-ocean">Reservation Unavailable</h1>
         <ErrorBanner
           title="Reservation unavailable"
           message={error ?? 'We could not locate a reservation with that reference code.'}
