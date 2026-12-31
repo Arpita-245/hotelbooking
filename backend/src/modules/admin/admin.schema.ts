@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-const emptyToUndefined = (value: unknown): unknown =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const emptyToUndefined = (value: unknown): unknown => {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') return NaN;
+  return value.trim() === '' ? undefined : value;
+};
 
 export const listCustomersQuerySchema = z.object({
   search: z.preprocess(emptyToUndefined, z.string().trim().max(120).optional()),
