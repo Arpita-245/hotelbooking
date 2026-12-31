@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { CheckCircle2, Lock, Search } from 'lucide-react';
 import { BookingReceipt } from '../components/BookingReceipt';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -33,12 +34,10 @@ export function ConfirmationPage() {
   const [error, setError] = useState<string | null>(null);
   const [needsLookup, setNeedsLookup] = useState(false);
 
-  // Lookup verification state
   const [lookupEmail, setLookupEmail] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  // Cancel confirmation state
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -69,7 +68,6 @@ export function ConfirmationPage() {
       return;
     }
 
-    // Wait for auth to settle before deciding whether a reload needs lookup
     if (authLoading) return;
 
     // Reset stale state if navigating directly from REF-A to REF-B
@@ -175,29 +173,29 @@ export function ConfirmationPage() {
   };
 
   if (loading) {
-    return <PageLoader label="Retrieving reservation receipt…" />;
+    return <PageLoader label="Retrieving reservation folio" />;
   }
 
   if (needsLookup) {
     return (
       <div className="editorial-container py-16 lg:py-24">
-        <div className="mx-auto max-w-lg rounded-sm border border-stoneborder bg-white p-8 shadow-card sm:p-10">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-full border border-brass/50 bg-alabaster text-brass-text">
-            <Lock className="h-5 w-5" strokeWidth={1.6} />
+        <div className="folio-paper mx-auto max-w-lg border border-limestone p-8 shadow-editorial sm:p-11">
+          <div className="mb-5 flex h-11 w-11 items-center justify-center border border-bronze/60 bg-porcelain text-ocean">
+            <Lock className="h-4 w-4" strokeWidth={1.5} />
           </div>
-          <p className="editorial-eyebrow">Protected Reservation</p>
-          <h1 className="mt-2 font-serif text-3xl text-espresso">Verify Your Email</h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-mutedstone">
-            To protect guest privacy, enter the email address associated with reference{' '}
-            <strong className="font-mono text-xs text-espresso">{normalizedRef}</strong> to
-            view or manage this receipt.
+          <p className="editorial-eyebrow">Protected Reservation Folio</p>
+          <h1 className="mt-2 font-serif text-4xl text-ocean">Verify Your Email</h1>
+          <p className="mt-3 text-sm leading-relaxed text-slateink">
+            To protect guest privacy, enter the confirmation email associated with{' '}
+            <strong className="font-mono text-xs text-ocean">{normalizedRef}</strong> to
+            open or manage this folio.
           </p>
 
           {lookupError && (
             <ErrorBanner className="mt-5" title="Verification failed" message={lookupError} />
           )}
 
-          <form onSubmit={(e) => void handleLookup(e)} noValidate className="mt-6 space-y-4">
+          <form onSubmit={(e) => void handleLookup(e)} noValidate className="mt-7 space-y-5">
             <div>
               <label htmlFor="verify-ref" className="editorial-label">
                 Reference Code
@@ -207,7 +205,7 @@ export function ConfirmationPage() {
                 type="text"
                 readOnly
                 value={normalizedRef}
-                className="editorial-input bg-alabaster font-mono text-sm uppercase tracking-wider text-mutedstone"
+                className="editorial-input-underline font-mono text-sm uppercase tracking-wider text-slateink"
               />
             </div>
 
@@ -223,7 +221,7 @@ export function ConfirmationPage() {
                 value={lookupEmail}
                 onChange={(e) => setLookupEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="editorial-input"
+                className="editorial-input-underline"
               />
             </div>
 
@@ -233,15 +231,15 @@ export function ConfirmationPage() {
               className="btn-primary w-full py-3.5"
             >
               <Search className="h-4 w-4" />
-              {lookupLoading ? 'Verifying…' : 'View Receipt'}
+              {lookupLoading ? 'Verifying...' : 'Open Folio'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-mutedstone">
-            Already have an account?{' '}
+          <p className="mt-6 text-center text-xs text-slateink">
+            Have an account?{' '}
             <Link
               to={`/login?next=${encodeURIComponent(location.pathname)}`}
-              className="font-medium text-brass-text underline underline-offset-4 hover:text-espresso"
+              className="font-medium text-terracotta-text underline underline-offset-4 hover:text-ocean"
             >
               Sign in instead
             </Link>
@@ -263,7 +261,7 @@ export function ConfirmationPage() {
             Find My Booking
           </Link>
           <Link to="/rooms" className="btn-secondary">
-            Browse Rooms
+            Browse Residences
           </Link>
         </div>
       </div>
@@ -271,38 +269,38 @@ export function ConfirmationPage() {
   }
 
   return (
-    <div className="py-10 lg:py-16">
+    <div className="py-12 lg:py-16">
       <div className="editorial-container">
-        <div className="no-print mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5">
+        <div className="no-print mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex items-start gap-4">
             {booking.status === 'confirmed' && (
-              <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-confirmed-bg text-confirmed-ink">
-                <CheckCircle2 className="h-5 w-5" />
+              <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center border border-confirmed-ink/25 bg-confirmed-bg text-confirmed-ink">
+                <CheckCircle2 className="h-5 w-5" strokeWidth={1.6} />
               </div>
             )}
             <div>
               <p className="editorial-eyebrow">
                 {booking.status === 'confirmed' ? 'Reservation Confirmed' : 'Reservation Cancelled'}
               </p>
-              <h1 className="mt-1 font-serif text-3xl text-espresso sm:text-4xl">
+              <h1 className="mt-1.5 font-serif text-4xl leading-tight text-ocean sm:text-5xl">
                 {booking.status === 'confirmed'
-                  ? `We look forward to welcoming you, ${booking.customerName.split(' ')[0]}.`
+                  ? `Your stay is reserved, ${booking.customerName.split(' ')[0]}.`
                   : 'Your reservation has been cancelled.'}
               </h1>
-              <p className="mt-1.5 text-sm text-mutedstone">
+              <p className="mt-1.5 text-sm text-slateink">
                 {booking.status === 'confirmed'
-                  ? 'Save or print your confirmation receipt below for check-in.'
-                  : 'These dates have been released back to general availability.'}
+                  ? 'Keep or print your reservation folio below for arrival.'
+                  : 'These dates have been returned to general availability.'}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
-            <Link to="/bookings" className="btn-secondary px-4 py-2.5">
+          <div className="flex flex-wrap gap-3">
+            <Link to="/bookings" className="btn-secondary px-5 py-2.5">
               My Stays
             </Link>
-            <Link to="/rooms" className="btn-primary px-4 py-2.5">
-              Explore Rooms
+            <Link to="/rooms" className="btn-primary px-5 py-2.5">
+              Browse Residences
             </Link>
           </div>
         </div>
@@ -315,11 +313,17 @@ export function ConfirmationPage() {
           />
         )}
 
-        <BookingReceipt
-          booking={booking}
-          cancelling={cancelling}
-          onRequestCancel={() => setCancelModalOpen(true)}
-        />
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <BookingReceipt
+            booking={booking}
+            cancelling={cancelling}
+            onRequestCancel={() => setCancelModalOpen(true)}
+          />
+        </motion.div>
 
         <ConfirmModal
           open={cancelModalOpen}
