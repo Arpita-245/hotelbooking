@@ -931,9 +931,29 @@ describe('Aurelia Grand Hotel API integration suite', () => {
         .get('/api/auth/me')
         .set('Authorization', `Bearer ${guestAToken}`);
       expect(guestMe.status).toBe(200);
+      expect(guestMe.headers['cache-control']).toBe('no-store');
       expect((guestMe.body as SuccessEnvelope<AuthUserResponse>).data.email.toLowerCase()).toBe(
         GUEST_A_EMAIL.toLowerCase(),
       );
+
+      // Verify non-secret session hint cookie is set on login and cleared on logout.
+      const goodLogin = await request(app).post('/api/auth/login').send({
+        email: GUEST_A_EMAIL,
+        password: GUEST_A_PASSWORD,
+      });
+      expect(goodLogin.status).toBe(200);
+      const loginCookies = ([] as string[]).concat(goodLogin.headers['set-cookie'] ?? []);
+      expect(loginCookies.some((c) => c.startsWith('agh_session=') && c.includes('HttpOnly'))).toBe(
+        true,
+      );
+      expect(
+        loginCookies.some((c) => c.startsWith('agh_has_session=1') && !c.includes('HttpOnly')),
+      ).toBe(true);
+
+      const logoutRes = await request(app).post('/api/auth/logout');
+      expect(logoutRes.status).toBe(200);
+      const logoutCookies = ([] as string[]).concat(logoutRes.headers['set-cookie'] ?? []);
+      expect(logoutCookies.some((c) => c.startsWith('agh_has_session=;'))).toBe(true);
 
       const dupEmail = await request(app).post('/api/auth/register').send({
         fullName: 'Duplicate User',
