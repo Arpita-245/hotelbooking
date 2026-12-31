@@ -17,6 +17,9 @@ export interface AdminRealtimeEvent {
 const publicClients = new Set<Response>();
 const adminClients = new Set<Response>();
 
+export const MAX_PUBLIC_SSE_CLIENTS = 100;
+export const MAX_ADMIN_SSE_CLIENTS = 50;
+
 function writeSse(res: Response, event: PublicRealtimeEvent | AdminRealtimeEvent): void {
   try {
     res.write(`event: ${event.type}\n`);
@@ -25,6 +28,14 @@ function writeSse(res: Response, event: PublicRealtimeEvent | AdminRealtimeEvent
     publicClients.delete(res);
     adminClients.delete(res);
   }
+}
+
+export function canAcceptPublicEventClient(): boolean {
+  return publicClients.size < MAX_PUBLIC_SSE_CLIENTS;
+}
+
+export function canAcceptAdminEventClient(): boolean {
+  return adminClients.size < MAX_ADMIN_SSE_CLIENTS;
 }
 
 export function registerPublicEventClient(res: Response): () => void {
@@ -39,6 +50,25 @@ export function registerAdminEventClient(res: Response): () => void {
   return () => {
     adminClients.delete(res);
   };
+}
+
+export function closeAllEventClients(): void {
+  for (const client of publicClients) {
+    try {
+      client.end();
+    } catch {
+      // Ignore already closed streams.
+    }
+  }
+  publicClients.clear();
+  for (const client of adminClients) {
+    try {
+      client.end();
+    } catch {
+      // Ignore already closed streams.
+    }
+  }
+  adminClients.clear();
 }
 
 export function emitAvailabilityChanged(roomId?: number): void {
