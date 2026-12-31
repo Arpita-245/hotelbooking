@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Printer, XCircle } from 'lucide-react';
+import { Check, Copy, Pencil, Printer, XCircle } from 'lucide-react';
 import { formatDateRange, formatDisplayDate, formatTimestamp } from '../lib/dates';
 import { formatCurrencyExact, pluralize } from '../lib/format';
 import type { Booking } from '../types/api';
@@ -9,6 +9,7 @@ import { StatusBadge } from './StatusBadge';
 
 interface BookingReceiptProps {
   booking: Booking;
+  onRequestModify?: () => void;
   onRequestCancel?: () => void;
   showPrint?: boolean;
   cancelling?: boolean;
@@ -20,6 +21,7 @@ interface BookingReceiptProps {
  */
 export function BookingReceipt({
   booking,
+  onRequestModify,
   onRequestCancel,
   showPrint = true,
   cancelling = false,
@@ -204,7 +206,8 @@ export function BookingReceipt({
             </div>
           </div>
 
-          {(showPrint || (onRequestCancel && booking.status === 'confirmed')) && (
+          {(showPrint ||
+            ((onRequestModify || onRequestCancel) && booking.status === 'confirmed')) && (
             <div className="no-print flex flex-wrap items-center gap-3 border-t border-limestone pt-5">
               {showPrint && (
                 <button
@@ -212,8 +215,19 @@ export function BookingReceipt({
                   onClick={() => window.print()}
                   className="btn-secondary px-5 py-2.5"
                 >
-                  <Printer className="h-4 w-4" />
+                  <Printer className="h-4 w-4" aria-hidden="true" />
                   Print Folio
+                </button>
+              )}
+              {onRequestModify && booking.status === 'confirmed' && (
+                <button
+                  type="button"
+                  onClick={onRequestModify}
+                  disabled={cancelling}
+                  className="btn-accent px-5 py-2.5"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  Modify Stay
                 </button>
               )}
               {onRequestCancel && booking.status === 'confirmed' && (
@@ -223,7 +237,7 @@ export function BookingReceipt({
                   disabled={cancelling}
                   className="inline-flex items-center gap-2 border border-cancelled-ink/35 bg-chalk px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cancelled-ink transition-colors hover:bg-cancelled-bg disabled:opacity-50"
                 >
-                  <XCircle className="h-4 w-4" />
+                  <XCircle className="h-4 w-4" aria-hidden="true" />
                   Cancel Reservation
                 </button>
               )}
