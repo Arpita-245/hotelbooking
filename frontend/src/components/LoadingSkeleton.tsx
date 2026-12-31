@@ -33,10 +33,10 @@ export function PageLoader({ label = 'Loading' }: { label?: string }) {
     <div
       role="status"
       aria-label={label}
-      className="editorial-container flex min-h-[55vh] flex-col items-center justify-center gap-4 py-24"
+      className="editorial-container flex min-h-[38vh] flex-col items-center justify-center gap-4 py-12 lg:py-16"
     >
       <div className="h-7 w-7 animate-spin rounded-full border border-limestone border-t-ocean" />
-      <p className="text-[10px] uppercase tracking-[0.24em] text-slateink">{label}</p>
+      <p className="text-[11px] uppercase tracking-[0.2em] text-slateink">{label}</p>
     </div>
   );
 }
