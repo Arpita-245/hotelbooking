@@ -92,12 +92,14 @@ export function HomePage() {
   const [galleryPinned, setGalleryPinned] = useState(false);
   const loadAbortRef = useRef<AbortController | null>(null);
 
-  const loadRooms = useCallback(() => {
+  const loadRooms = useCallback((silent = false) => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     loadAbortRef.current = controller;
 
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     api
       .getRooms({}, controller.signal)
@@ -118,7 +120,7 @@ export function HomePage() {
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && !silent) setLoading(false);
       });
   }, [registerHashReady]);
 
@@ -130,7 +132,7 @@ export function HomePage() {
   }, [loadRooms]);
 
   useRealtimeEvents({
-    onEvent: () => loadRooms(),
+    onEvent: () => loadRooms(true),
   });
 
   // GSAP Hero Entrance, Split Parallax & Chapter Reveals
