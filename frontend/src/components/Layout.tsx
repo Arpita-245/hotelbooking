@@ -1,14 +1,37 @@
+import { useEffect } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
 import { useSmoothScroll } from './SmoothScroll';
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Aurelia Grand Hotel | Coastal Sanctuary & Reservations',
+  '/rooms': 'Rooms & Suites | Aurelia Grand Hotel',
+  '/book': 'Complete Your Stay | Aurelia Grand Hotel',
+  '/bookings': 'My Stays & Reservation Lookup | Aurelia Grand Hotel',
+  '/login': 'Sign In | Aurelia Grand Hotel',
+  '/admin': 'Staff Management Console | Aurelia Grand Hotel',
+};
+
 export function Layout() {
   const location = useLocation();
   const outlet = useOutlet();
   const { notifyRouteExitComplete } = useSmoothScroll();
   const isHome = location.pathname === '/';
+
+  useEffect(() => {
+    const exact = ROUTE_TITLES[location.pathname];
+    if (exact) {
+      document.title = exact;
+    } else if (location.pathname.startsWith('/rooms/')) {
+      document.title = 'Residence Details | Aurelia Grand Hotel';
+    } else if (location.pathname.startsWith('/confirmation/')) {
+      document.title = 'Reservation Folio | Aurelia Grand Hotel';
+    } else {
+      document.title = 'Aurelia Grand Hotel';
+    }
+  }, [location.pathname]);
 
   return (
     <div className="flex min-h-screen flex-col bg-porcelain text-bark">
@@ -23,7 +46,8 @@ export function Layout() {
 
       <main
         id="main-content"
-        className={`flex-1 ${isHome ? '' : 'pt-[70px] lg:pt-[84px] print:pt-0'}`}
+        tabIndex={-1}
+        className={`flex-1 focus:outline-none ${isHome ? '' : 'pt-[70px] lg:pt-[84px] print:pt-0'}`}
       >
         {/* Opacity-only transition: never introduce a CSS transform ancestor above GSAP pin:true */}
         <AnimatePresence
