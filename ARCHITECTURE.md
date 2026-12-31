@@ -310,8 +310,18 @@ All images live in `frontend/public/images/` and are served at `/images/<filenam
   - Status badges: Confirmed `#174E3A` on `#E4EFEA` · Cancelled `#7F2331` on `#F5E6E8`
   - Fonts: `Cormorant Garamond` (display serif, lining numerals on prices) + `Plus Jakarta Sans` (UI/body)
   - Spacing system: CSS `clamp()` tokens (`--space-section`: `36px` mobile / `52px` tablet / `72px` desktop)
-  - Brand assets: `/images/brand/aurelia-logo.png` (`1968×489` transparent CSS-mask) + `/images/brand/aurelia-monogram.png` (`479×472` + favicon suite)
-  - Additional hero/experience media: `/images/hero-pool.{png,webp}`, `/images/exp-terrace.{png,webp}`, `/images/exp-dining.{png,webp}`
+  - Brand assets: original stacked transparent white/dark PNG + right-sized WebP assets (`/images/brand/aurelia-logo-{dark,white}.{png,webp}` & `/images/brand/aurelia-monogram-{dark,white}.{png,webp}` + monogram favicon suite)
+  - Additional hero/experience media: `/images/hero-pool.{png,webp}`, `/images/hero-pool-mobile.webp`, `/images/exp-terrace.{png,webp}`, `/images/exp-dining.{png,webp}`
+  - Route `/profile` — Account profile editor (`PATCH /api/auth/profile`), password change (`POST /api/auth/change-password`), and `POST /api/auth/logout-all`
 - **Env Vars:**
-  - `backend/.env.example`: `PORT=4000`, `NODE_ENV=development`, `DATABASE_URL=postgresql://localhost:5432/hotel_booking`, `TEST_DATABASE_URL=postgresql://localhost:5432/hotel_booking_test`, `FRONTEND_ORIGIN=http://localhost:5173`, `JWT_SECRET=replace-with-at-least-32-char-random-secret`, `ADMIN_EMAIL=admin@aureliagrand.com`, `ADMIN_PASSWORD=replace-with-strong-admin-password`, `ADMIN_FULL_NAME=Aurelia Concierge Admin`
+  - `backend/.env.example`: `PORT=4000`, `NODE_ENV=development`, `DATABASE_URL=postgresql://localhost:5432/hotel_booking`, `TEST_DATABASE_URL=postgresql://localhost:5432/hotel_booking_test`, `FRONTEND_ORIGIN=http://localhost:5173`, `TRUST_PROXY=false`, `PG_POOL_MAX=20`, `JWT_SECRET=replace-with-at-least-32-char-random-secret`, `ADMIN_EMAIL=admin@aureliagrand.com`, `ADMIN_PASSWORD=replace-with-strong-admin-password`, `ADMIN_FULL_NAME=Aurelia Concierge Admin`
   - `frontend/.env.example`: `VITE_API_BASE_URL=/api`
+
+---
+
+## 7. Phase 7 Extensions (Implemented & Active)
+
+- **Versioned Migrations (`database/migrations/`):** `001_initial_schema.sql` and additive `002_phase7_engineering.sql` tracked in `schema_migrations`, preserving existing records.
+- **Expanded Booking Lifecycle:** `status IN ('confirmed', 'checked_in', 'checked_out', 'cancelled')`; `bookings_no_overlap` GiST exclusion constraint guards `WHERE (status IN ('confirmed', 'checked_in'))`. Added `checked_in_at`, `checked_out_at`, `cancelled_at`, `modified_at`, `PATCH /api/bookings/:idOrRef` (transactional modify), `PATCH /api/bookings/:idOrRef/check-in`, `PATCH /api/bookings/:idOrRef/check-out`, plus `sortBy`/`sortDir`/`page`/`limit` on admin `GET /api/bookings`.
+- **Auth Session Lifecycle (`refresh_sessions`):** Short-lived `15m` access JWT (`sid` checked against DB for immediate revocation) + opaque `7d` SHA-256 hashed refresh token (`agh_refresh` cookie, `path: '/api/auth'`), `POST /api/auth/refresh`, `POST /api/auth/logout-all`, `PATCH /api/auth/profile`, `POST /api/auth/change-password`, and non-secret `agh_has_session=1` hint cookie.
+- **Admin, Observability & Real-Time:** `audit_logs` table, `X-Request-Id` + structured JSON logging (`utils/logger.ts`, `middleware/requestContext.ts`), explicit `*.controller.ts` layers, `GET /api/admin/customers`, `GET /api/admin/audit-logs`, `GET /api/admin/bookings/export` (CWE-1236 formula-safe CSV), expanded `GET /api/admin/stats` (occupied/inactive rooms, cancellation rate, customers, 5 recent bookings), zero-PII SSE (`GET /api/events`) + admin SSE (`GET /api/admin/events`), OpenAPI `3.0.3` Swagger UI (`GET /api/docs/`, `GET /api/docs/openapi.json`), and root `npm run dev` (`scripts/dev.mjs`).
