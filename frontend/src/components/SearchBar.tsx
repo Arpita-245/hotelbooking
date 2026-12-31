@@ -66,8 +66,8 @@ export function SearchBar({
       aria-label="Check suite availability"
       className={`border-t border-limestone bg-porcelain/95 backdrop-blur-md ${className}`}
     >
-      <div className="grid grid-cols-1 divide-y divide-limestone md:grid-cols-[1fr_1fr_0.75fr_auto] md:divide-x md:divide-y-0">
-        <div className="px-5 py-4 sm:px-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_0.75fr_auto]">
+        <div className="border-b border-limestone px-5 py-4 sm:border-r sm:px-6 lg:border-b-0">
           <label
             htmlFor="hero-check-in"
             className="editorial-label mb-1 flex items-center gap-1.5"
@@ -85,7 +85,7 @@ export function SearchBar({
           />
         </div>
 
-        <div className="px-5 py-4 sm:px-6">
+        <div className="border-b border-limestone px-5 py-4 sm:px-6 lg:border-b-0 lg:border-r">
           <label
             htmlFor="hero-check-out"
             className="editorial-label mb-1 flex items-center gap-1.5"
@@ -106,7 +106,7 @@ export function SearchBar({
           />
         </div>
 
-        <div className="px-5 py-4 sm:px-6">
+        <div className="border-b border-limestone px-5 py-4 sm:border-r sm:px-6 lg:border-b-0">
           <label
             htmlFor="hero-guests"
             className="editorial-label mb-1 flex items-center gap-1.5"
@@ -130,7 +130,7 @@ export function SearchBar({
 
         <button
           type="submit"
-          className="inline-flex min-h-[60px] items-center justify-center gap-3 whitespace-nowrap bg-ocean px-8 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:bg-terracotta md:px-10"
+          className="inline-flex min-h-[60px] items-center justify-center gap-3 whitespace-nowrap bg-ocean px-8 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:bg-terracotta sm:col-span-2 lg:col-span-1 lg:px-10"
         >
           Check Availability
           <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
