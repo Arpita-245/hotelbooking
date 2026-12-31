@@ -254,11 +254,20 @@ export interface AuthUser {
 
 export interface AdminStats {
   totalRooms: number;
-  availableRooms: number;
+  availableRooms: number; // active rooms (is_available = TRUE), includes occupiedRooms
+  inactiveRooms: number;
+  occupiedRooms: number; // distinct rooms with status = 'checked_in'
   totalBookings: number;
   confirmedBookings: number;
+  checkedInBookings: number;
+  checkedOutBookings: number;
   cancelledBookings: number;
-  totalRevenue: number; // SUM(total_amount) WHERE status = 'confirmed'
+  totalRevenue: number; // SUM(total_amount) across confirmed, checked_in, and checked_out
+  confirmedValue: number; // SUM(total_amount) for status = 'confirmed' only
+  cancelledValue: number;
+  cancellationRate: number;
+  totalCustomers: number; // registered guest accounts (role = 'guest')
+  recentBookings: Booking[];
 }
 ```
 
