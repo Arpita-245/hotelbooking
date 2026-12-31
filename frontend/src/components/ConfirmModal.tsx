@@ -44,7 +44,6 @@ export function ConfirmModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Move focus inside dialog once when opened
     requestAnimationFrame(() => {
       cancelBtnRef.current?.focus();
     });
@@ -93,7 +92,7 @@ export function ConfirmModal({
       aria-describedby="confirm-modal-description"
     >
       <div
-        className="absolute inset-0 bg-espresso/55 backdrop-blur-[2px] animate-fade-only"
+        className="absolute inset-0 bg-ocean-deep/60 backdrop-blur-[2px] animate-fade-only"
         onClick={() => {
           if (!loading) onClose();
         }}
@@ -101,33 +100,34 @@ export function ConfirmModal({
       />
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-md rounded-sm border border-stoneborder bg-alabaster p-7 shadow-floating animate-fade-in"
+        data-lenis-prevent
+        className="relative z-10 w-full max-w-md border border-limestone bg-chalk p-8 shadow-floating animate-fade-in"
       >
         <button
           type="button"
           onClick={onClose}
           disabled={loading}
           aria-label="Close dialog"
-          className="absolute right-4 top-4 rounded-sm p-1.5 text-mutedstone transition-colors hover:bg-stone-200/70 hover:text-espresso disabled:opacity-50"
+          className="absolute right-4 top-4 p-1.5 text-slateink transition-colors hover:bg-sand/70 hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <p className="editorial-eyebrow">Please Confirm</p>
+        <p className="editorial-eyebrow">Confirmation</p>
         <h2
           id="confirm-modal-title"
-          className="mt-2 pr-8 font-serif text-2xl text-espresso"
+          className="mt-2 pr-8 font-serif text-3xl text-ocean"
         >
           {title}
         </h2>
         <p
           id="confirm-modal-description"
-          className="mt-3 text-sm leading-relaxed text-mutedstone"
+          className="mt-3 text-sm leading-relaxed text-slateink"
         >
           {description}
         </p>
 
-        <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             ref={cancelBtnRef}
             type="button"
@@ -143,7 +143,7 @@ export function ConfirmModal({
             disabled={loading}
             className={variant === 'danger' ? 'btn-danger' : 'btn-primary px-5 py-2.5'}
           >
-            {loading ? 'Processing…' : confirmLabel}
+            {loading ? 'Processing...' : confirmLabel}
           </button>
         </div>
       </div>
