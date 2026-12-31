@@ -17,6 +17,12 @@ const emptyToUndefined = (value: unknown): unknown => {
   return value;
 };
 
+const queryStringOrUndefined = (value: unknown): unknown => {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') return NaN;
+  return value.trim() === '' ? undefined : value;
+};
+
 const safeImageUrlSchema = z
   .string()
   .trim()
@@ -24,7 +30,7 @@ const safeImageUrlSchema = z
   .max(500, 'Image URL is too long.')
   .refine(
     (val) =>
-      !/[\r\n\\]/.test(val) &&
+      !/[\u0000-\u001F\u007F\\]/.test(val) &&
       ((val.startsWith('/') && !val.startsWith('//')) || /^https?:\/\//i.test(val)),
     'Image URL must be a relative path starting with / or an http(s) URL without backslashes or control characters.',
   );
@@ -43,15 +49,25 @@ export const listRoomsQuerySchema = z
   .object({
     roomType: z.preprocess(emptyToUndefined, z.enum(['Single', 'Double', 'Deluxe', 'Suite', 'Family']).optional()),
     minPrice: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().finite().min(0, 'minPrice must be 0 or greater.').optional(),
+      queryStringOrUndefined,
+      z.coerce
+        .number()
+        .finite()
+        .min(0, 'minPrice must be 0 or greater.')
+        .max(99_999_999.99, 'minPrice exceeds maximum supported amount.')
+        .optional(),
     ),
     maxPrice: z.preprocess(
-      emptyToUndefined,
-      z.coerce.number().finite().min(0, 'maxPrice must be 0 or greater.').optional(),
+      queryStringOrUndefined,
+      z.coerce
+        .number()
+        .finite()
+        .min(0, 'maxPrice must be 0 or greater.')
+        .max(99_999_999.99, 'maxPrice exceeds maximum supported amount.')
+        .optional(),
     ),
     guests: z.preprocess(
-      emptyToUndefined,
+      queryStringOrUndefined,
       z.coerce.number().int().min(1).max(12).optional(),
     ),
     search: z.preprocess(
