@@ -10,13 +10,15 @@ interface BrandLogoProps {
   tone?: BrandLogoTone;
   /** 'full' renders the original AG + Aurelia Grand Hotel wordmark; 'monogram' renders the original AG emblem */
   variant?: BrandLogoVariant;
-  /** Optional refs exposed so Navbar's GSAP ScrollTrigger timeline can crossfade white/dark PNG layers directly */
+  /** Optional refs exposed so Navbar's GSAP ScrollTrigger timeline can crossfade white/dark layers directly */
   whiteLayerRef?: RefObject<HTMLImageElement>;
   darkLayerRef?: RefObject<HTMLImageElement>;
   /** Disable automatic GSAP opacity crossfade when controlled externally by parent timeline */
   managedCrossfade?: boolean;
   /** Subtle luxury mount entrance animation */
   animateEntrance?: boolean;
+  /** Loading hint for offscreen logos such as Footer */
+  loading?: 'eager' | 'lazy';
   /** Explicit responsive height class overriding default */
   sizeClassName?: string;
   className?: string;
@@ -24,25 +26,30 @@ interface BrandLogoProps {
 
 const ASSETS = {
   full: {
-    dark: '/images/brand/aurelia-logo-dark.png',
-    white: '/images/brand/aurelia-logo-white.png',
-    width: 1968,
-    height: 489,
+    darkPng: '/images/brand/aurelia-logo-dark.png',
+    darkWebp: '/images/brand/aurelia-logo-dark.webp',
+    whitePng: '/images/brand/aurelia-logo-white.png',
+    whiteWebp: '/images/brand/aurelia-logo-white.webp',
+    width: 600,
+    height: 149,
     alt: 'Aurelia Grand Hotel',
   },
   monogram: {
-    dark: '/images/brand/aurelia-monogram-dark.png',
-    white: '/images/brand/aurelia-monogram-white.png',
-    width: 479,
-    height: 472,
+    darkPng: '/images/brand/aurelia-monogram-dark.png',
+    darkWebp: '/images/brand/aurelia-monogram-dark.webp',
+    whitePng: '/images/brand/aurelia-monogram-white.png',
+    whiteWebp: '/images/brand/aurelia-monogram-white.webp',
+    width: 144,
+    height: 142,
     alt: 'Aurelia Grand Hotel monogram',
   },
 } as const;
 
 /**
- * Renders ONLY the original Aurelia Grand Hotel transparent PNG assets with stacked
- * white & dark variants for silky, true-geometry GSAP opacity crossfades (zero CSS
- * mask hacks, zero custom SVG substitutes, zero rectangular container box).
+ * Renders the original Aurelia Grand Hotel transparent brand assets (right-sized @3x
+ * WebP with PNG fallback). Uses dual stacked layers ONLY when managedCrossfade or
+ * external layer refs are supplied (e.g. Navbar scroll transition); static placements
+ * render a single <picture> layer to cut decode & download cost in half.
  */
 export function BrandLogo({
   tone = 'dark',
@@ -51,6 +58,7 @@ export function BrandLogo({
   darkLayerRef,
   managedCrossfade = false,
   animateEntrance = false,
+  loading = 'eager',
   sizeClassName,
   className = '',
 }: BrandLogoProps) {
@@ -59,6 +67,7 @@ export function BrandLogo({
   const internalDarkRef = useRef<HTMLImageElement>(null);
   const prefersReduced = usePrefersReducedMotion();
 
+  const isDualLayer = managedCrossfade || Boolean(whiteLayerRef) || Boolean(darkLayerRef);
   const wRef = whiteLayerRef ?? internalWhiteRef;
   const dRef = darkLayerRef ?? internalDarkRef;
 
@@ -88,9 +97,8 @@ export function BrandLogo({
     return () => ctx.revert();
   }, [animateEntrance, prefersReduced]);
 
-  // Smooth GSAP crossfade for standalone tone changes not driven by Navbar's timeline
   useEffect(() => {
-    if (managedCrossfade) return;
+    if (!isDualLayer || managedCrossfade) return;
     const whiteEl = wRef.current;
     const darkEl = dRef.current;
     if (!whiteEl || !darkEl) return;
@@ -108,10 +116,46 @@ export function BrandLogo({
       ease: 'power3.out',
       overwrite: 'auto',
     });
-  }, [tone, managedCrossfade, prefersReduced, wRef, dRef]);
+    return () => {
+      gsap.killTweensOf([whiteEl, darkEl]);
+    };
+  }, [isDualLayer, tone, managedCrossfade, prefersReduced, wRef, dRef]);
 
   const defaultSize =
     variant === 'monogram' ? 'h-[32px] lg:h-[40px]' : 'h-[30px] sm:h-[34px] lg:h-[42px]';
+
+  if (!isDualLayer) {
+    const webpSrc = tone === 'white' ? asset.whiteWebp : asset.darkWebp;
+    const pngSrc = tone === 'white' ? asset.whitePng : asset.darkPng;
+
+    return (
+      <span
+        ref={wrapRef}
+        className={`group/logo relative inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${className}`}
+      >
+        <span
+          className={`relative block shrink-0 transition-[transform,opacity] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-85 ${
+            sizeClassName ?? defaultSize
+          }`}
+          style={{ aspectRatio: `${asset.width} / ${asset.height}` }}
+        >
+          <picture className="block h-full w-full">
+            <source srcSet={webpSrc} type="image/webp" />
+            <img
+              src={pngSrc}
+              alt={asset.alt}
+              width={asset.width}
+              height={asset.height}
+              loading={loading}
+              decoding="async"
+              draggable={false}
+              className="h-full w-full object-contain"
+            />
+          </picture>
+        </span>
+      </span>
+    );
+  }
 
   return (
     <span
@@ -126,11 +170,12 @@ export function BrandLogo({
       >
         <img
           ref={dRef}
-          src={asset.dark}
+          src={asset.darkWebp}
           alt={tone === 'dark' ? asset.alt : ''}
           aria-hidden={tone === 'dark' ? undefined : true}
           width={asset.width}
           height={asset.height}
+          loading={loading}
           decoding="async"
           draggable={false}
           className="absolute inset-0 h-full w-full object-contain"
@@ -138,11 +183,12 @@ export function BrandLogo({
         />
         <img
           ref={wRef}
-          src={asset.white}
+          src={asset.whiteWebp}
           alt={tone === 'white' ? asset.alt : ''}
           aria-hidden={tone === 'white' ? undefined : true}
           width={asset.width}
           height={asset.height}
+          loading={loading}
           decoding="async"
           draggable={false}
           className="absolute inset-0 h-full w-full object-contain"
