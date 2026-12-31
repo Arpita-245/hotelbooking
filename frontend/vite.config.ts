@@ -14,13 +14,20 @@ export default defineConfig({
   },
   preview: {
     port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:4000',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     rollupOptions: {
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-motion': ['framer-motion', 'gsap', 'lenis'],
+          'vendor-gsap': ['gsap'],
+          'vendor-framer': ['framer-motion'],
         },
       },
     },
