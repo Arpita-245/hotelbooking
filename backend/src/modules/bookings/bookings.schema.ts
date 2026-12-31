@@ -14,6 +14,18 @@ const emptyToUndefined = (value: unknown): unknown => {
   return value;
 };
 
+const specialRequestsField = z
+  .string()
+  .trim()
+  .max(500, 'specialRequests must be 500 characters or fewer.')
+  .nullable()
+  .optional()
+  .transform((val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  });
+
 export const createBookingSchema = z
   .object({
     roomId: z
@@ -92,6 +104,42 @@ export const createBookingSchema = z
     }
   });
 
+export const modifyBookingSchema = z
+  .object({
+    roomId: z
+      .number()
+      .int('roomId must be an integer.')
+      .positive('roomId must be a positive integer.')
+      .max(MAX_PG_INT, 'roomId is out of range.')
+      .optional(),
+    checkInDate: z
+      .string()
+      .trim()
+      .refine(isValidIsoDate, 'checkInDate must be a valid YYYY-MM-DD calendar date.')
+      .optional(),
+    checkOutDate: z
+      .string()
+      .trim()
+      .refine(isValidIsoDate, 'checkOutDate must be a valid YYYY-MM-DD calendar date.')
+      .optional(),
+    guests: z
+      .number()
+      .int('guests must be an integer.')
+      .min(1, 'At least 1 guest is required.')
+      .max(32767, 'guests value is out of range.')
+      .optional(),
+    specialRequests: specialRequestsField,
+  })
+  .refine(
+    (data) =>
+      data.roomId !== undefined ||
+      data.checkInDate !== undefined ||
+      data.checkOutDate !== undefined ||
+      data.guests !== undefined ||
+      data.specialRequests !== undefined,
+    { message: 'Provide at least one booking field to modify.' },
+  );
+
 export const lookupBookingSchema = z.object({
   referenceCode: z
     .string()
@@ -115,11 +163,22 @@ export const listBookingsQuerySchema = z.object({
     z.string().trim().max(255, 'email must be 255 characters or fewer.').optional(),
   ),
   status: z.preprocess(
-    emptyToUndefined,
-    z.enum(['confirmed', 'cancelled']).optional(),
+    (value) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : emptyToUndefined(value)),
+    z.enum(['confirmed', 'checked_in', 'checked_out', 'cancelled']).optional(),
   ),
+  sortBy: z.preprocess(
+    emptyToUndefined,
+    z.enum(['createdAt', 'checkInDate', 'totalAmount', 'status']).optional(),
+  ),
+  sortDir: z.preprocess(
+    (value) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : emptyToUndefined(value)),
+    z.enum(['asc', 'desc']).optional(),
+  ),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(10_000).optional()),
+  limit: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5000).optional()),
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+export type ModifyBookingInput = z.infer<typeof modifyBookingSchema>;
 export type LookupBookingInput = z.infer<typeof lookupBookingSchema>;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
