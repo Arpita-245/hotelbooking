@@ -27,6 +27,7 @@ export function BookingReceipt({
   cancelling = false,
 }: BookingReceiptProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function BookingReceipt({
   }, []);
 
   const handleCopy = async () => {
+    setCopyError(false);
     try {
       await navigator.clipboard.writeText(booking.referenceCode);
       setCopied(true);
@@ -49,7 +51,7 @@ export function BookingReceipt({
         copyTimerRef.current = null;
       }, 2200);
     } catch {
-      // Clipboard unavailable in restricted browser context
+      setCopyError(true);
     }
   };
 
@@ -98,6 +100,11 @@ export function BookingReceipt({
                 </>
               )}
             </button>
+            {copyError && (
+              <span role="status" className="no-print text-[11px] text-terracotta-text">
+                Clipboard unavailable; copy code manually.
+              </span>
+            )}
           </div>
         </div>
 
