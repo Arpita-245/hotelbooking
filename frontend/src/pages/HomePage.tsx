@@ -11,6 +11,7 @@ import { RoomImage } from '../components/RoomImage';
 import { SearchBar } from '../components/SearchBar';
 import { useSmoothScroll } from '../components/SmoothScroll';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
 import type { Room } from '../types/api';
 
@@ -127,6 +128,10 @@ export function HomePage() {
       loadAbortRef.current?.abort();
     };
   }, [loadRooms]);
+
+  useRealtimeEvents({
+    onEvent: () => loadRooms(),
+  });
 
   // GSAP Hero Entrance, Split Parallax & Chapter Reveals
   useEffect(() => {
