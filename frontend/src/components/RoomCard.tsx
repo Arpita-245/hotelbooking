@@ -144,11 +144,11 @@ export function RoomCard({
           </Link>
         </h3>
 
-        <p className="mt-2.5 line-clamp-2 flex-1 text-sm leading-relaxed text-slateink">
+        <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-slateink">
           {room.description}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-3 pt-3">
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-6">
           <div className="flex items-baseline gap-1.5">
             <span className="font-serif text-2xl text-ocean lining-nums tabular-nums">
               {formatCurrency(room.pricePerNight)}
