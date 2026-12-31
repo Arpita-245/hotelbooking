@@ -27,7 +27,9 @@ export function RoomFormModal({
   const [pricePerNight, setPricePerNight] = useState('220');
   const [maxGuests, setMaxGuests] = useState('2');
   const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState(SEED_IMAGE_OPTIONS[4]?.value ?? '/images/room-deluxe-terrace.png');
+  const [imageUrl, setImageUrl] = useState(
+    SEED_IMAGE_OPTIONS[4]?.value ?? '/images/room-deluxe-terrace.png',
+  );
   const [amenitiesText, setAmenitiesText] = useState('King Bed, Wi-Fi, Marble Bath');
   const [isAvailable, setIsAvailable] = useState(true);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export function RoomFormModal({
       aria-labelledby="room-form-modal-title"
     >
       <div
-        className="absolute inset-0 bg-espresso/55 backdrop-blur-[2px] animate-fade-only"
+        className="absolute inset-0 bg-ocean-deep/60 backdrop-blur-[2px] animate-fade-only"
         onClick={() => {
           if (!submitting) onClose();
         }}
@@ -173,7 +175,8 @@ export function RoomFormModal({
       />
       <div
         ref={dialogRef}
-        className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-sm border border-stoneborder bg-alabaster p-6 shadow-floating sm:p-8 animate-fade-in"
+        data-lenis-prevent
+        className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto border border-limestone bg-chalk p-6 shadow-floating sm:p-9 animate-fade-in"
       >
         <button
           ref={closeBtnRef}
@@ -181,14 +184,14 @@ export function RoomFormModal({
           onClick={onClose}
           disabled={submitting}
           aria-label="Close room editor"
-          className="absolute right-4 top-4 rounded-sm p-2 text-mutedstone hover:bg-stone-200/70 hover:text-espresso disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute right-4 top-4 p-2 text-slateink hover:bg-sand/70 hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <p className="editorial-eyebrow">Inventory Management</p>
-        <h2 id="room-form-modal-title" className="mt-1.5 font-serif text-2xl text-espresso">
-          {editingRoom ? `Edit ${editingRoom.name}` : 'Create New Room'}
+        <p className="editorial-eyebrow">Inventory Ledger</p>
+        <h2 id="room-form-modal-title" className="mt-1.5 font-serif text-3xl text-ocean">
+          {editingRoom ? `Edit ${editingRoom.name}` : 'Create New Residence'}
         </h2>
 
         {(localError || error) && (
@@ -271,7 +274,7 @@ export function RoomFormModal({
 
           <div>
             <label htmlFor="room-description" className="editorial-label">
-              Editorial Description *
+              Description *
             </label>
             <textarea
               id="room-description"
@@ -279,22 +282,20 @@ export function RoomFormModal({
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe architecture, view, linens, and mood…"
+              placeholder="Describe architecture, view, linens, and light..."
               className="editorial-input"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-end">
-            <div className="sm:col-span-8 space-y-3">
+            <div className="space-y-3 sm:col-span-8">
               <div>
                 <label htmlFor="room-image-preset" className="editorial-label">
-                  Quick Image Preset
+                  Image Preset
                 </label>
                 <select
                   id="room-image-preset"
-                  value={
-                    SEED_IMAGE_OPTIONS.some((o) => o.value === imageUrl) ? imageUrl : ''
-                  }
+                  value={SEED_IMAGE_OPTIONS.some((o) => o.value === imageUrl) ? imageUrl : ''}
                   onChange={(e) => {
                     if (e.target.value) setImageUrl(e.target.value);
                   }}
@@ -326,9 +327,9 @@ export function RoomFormModal({
             <div className="sm:col-span-4">
               <RoomImage
                 src={imageUrl}
-                alt="Preview"
+                alt="Room preview"
                 aspectClassName="aspect-[16/10]"
-                className="rounded-sm border border-stoneborder"
+                className="border border-limestone"
               />
             </div>
           </div>
@@ -347,17 +348,17 @@ export function RoomFormModal({
             />
           </div>
 
-          <label className="flex items-center gap-3 text-sm text-espresso">
+          <label className="flex items-center gap-3 text-sm text-ocean">
             <input
               type="checkbox"
               checked={isAvailable}
               onChange={(e) => setIsAvailable(e.target.checked)}
-              className="h-4 w-4 rounded-sm border-stoneborder accent-espresso"
+              className="h-4 w-4 accent-ocean"
             />
-            <span>Available for new guest reservations</span>
+            <span>Open for new guest reservations</span>
           </label>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-stoneborder pt-5 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-limestone pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
@@ -367,7 +368,7 @@ export function RoomFormModal({
               Cancel
             </button>
             <button type="submit" disabled={submitting} className="btn-primary">
-              {submitting ? 'Saving…' : editingRoom ? 'Save Changes' : 'Create Room'}
+              {submitting ? 'Saving...' : editingRoom ? 'Save Changes' : 'Create Residence'}
             </button>
           </div>
         </form>
