@@ -28,6 +28,9 @@ const LoginPage = lazy(() =>
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -54,6 +57,7 @@ export default function App() {
                 />
                 <Route path="/bookings" element={<LazyRoute><BookingsPage /></LazyRoute>} />
                 <Route path="/login" element={<LazyRoute><LoginPage /></LazyRoute>} />
+                <Route path="/profile" element={<LazyRoute><ProfilePage /></LazyRoute>} />
                 <Route path="/admin" element={<LazyRoute><AdminPage /></LazyRoute>} />
                 <Route path="*" element={<LazyRoute><NotFoundPage /></LazyRoute>} />
               </Route>
