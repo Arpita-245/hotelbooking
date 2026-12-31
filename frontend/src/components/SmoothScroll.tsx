@@ -10,7 +10,7 @@ import {
 import { useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -83,33 +83,45 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       return;
     }
 
-    const lenis = new Lenis({
-      lerp: 0.09,
-      smoothWheel: true,
-      wheelMultiplier: 1,
-    });
-    lenisRef.current = lenis;
-
-    if (pauseCountRef.current > 0) {
-      lenis.stop();
-    }
-
+    let cancelled = false;
+    let instance: Lenis | null = null;
+    let onTick: ((time: number) => void) | null = null;
     const handleLenisScroll = () => {
       ScrollTrigger.update();
     };
-    lenis.on('scroll', handleLenisScroll);
 
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
+    void import('lenis').then(({ default: LenisCtor }) => {
+      if (cancelled) return;
+      const lenis = new LenisCtor({
+        lerp: 0.09,
+        smoothWheel: true,
+        wheelMultiplier: 1,
+      });
+      instance = lenis;
+      lenisRef.current = lenis;
+
+      if (pauseCountRef.current > 0) {
+        lenis.stop();
+      }
+
+      lenis.on('scroll', handleLenisScroll);
+      onTick = (time: number) => {
+        lenis.raf(time * 1000);
+      };
+      gsap.ticker.add(onTick);
+      gsap.ticker.lagSmoothing(0);
+    });
 
     return () => {
-      gsap.ticker.remove(onTick);
-      gsap.ticker.lagSmoothing(500, 33);
-      lenis.off('scroll', handleLenisScroll);
-      lenis.destroy();
+      cancelled = true;
+      if (onTick) {
+        gsap.ticker.remove(onTick);
+        gsap.ticker.lagSmoothing(500, 33);
+      }
+      if (instance) {
+        instance.off('scroll', handleLenisScroll);
+        instance.destroy();
+      }
       lenisRef.current = null;
     };
   }, [prefersReduced]);
@@ -125,7 +137,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Debounced ResizeObserver on <main> (guards against thrashing during GSAP pinning)
+  // Single debounced ResizeObserver on persistent <main> (no churn across route changes)
   useEffect(() => {
     const main = document.getElementById('main-content');
     if (!main || typeof ResizeObserver === 'undefined') return;
@@ -155,7 +167,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       if (debounceId !== null) window.clearTimeout(debounceId);
       ro.disconnect();
     };
-  }, [pathname]);
+  }, []);
 
   useEffect(() => clearScheduled, [clearScheduled]);
 
@@ -171,32 +183,41 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const scrollTo = useCallback((target: number | string | HTMLElement, immediate = false) => {
-    const lenis = lenisRef.current;
-    if (lenis) {
-      lenis.scrollTo(target, { immediate, offset: typeof target === 'number' ? 0 : -84 });
-      return;
-    }
-    if (typeof target === 'number') {
-      window.scrollTo({ top: target, behavior: immediate ? 'auto' : 'smooth' });
-      return;
-    }
-    const el = typeof target === 'string' ? document.querySelector(target) : target;
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 84;
-      window.scrollTo({ top: Math.max(0, top), behavior: immediate ? 'auto' : 'smooth' });
-    }
-  }, []);
+  const scrollTo = useCallback(
+    (target: number | string | HTMLElement, immediate = false) => {
+      const lenis = lenisRef.current;
+      if (lenis) {
+        lenis.scrollTo(target, {
+          immediate: immediate || prefersReduced,
+          offset: typeof target === 'number' ? 0 : -84,
+        });
+        return;
+      }
+      const behavior: ScrollBehavior = immediate || prefersReduced ? 'auto' : 'smooth';
+      if (typeof target === 'number') {
+        window.scrollTo({ top: target, behavior });
+        return;
+      }
+      const el = typeof target === 'string' ? document.querySelector(target) : target;
+      if (el) {
+        const top = el.getBoundingClientRect().top + window.scrollY - 84;
+        window.scrollTo({ top: Math.max(0, top), behavior });
+      }
+    },
+    [prefersReduced],
+  );
 
   const registerHashReady = useCallback(() => {
     if (!hashRef.current) return;
+    clearScheduled();
     scheduleTimeout(() => {
       scrollTo(hashRef.current, false);
       ScrollTrigger.refresh();
     }, 100);
-  }, [scheduleTimeout, scrollTo]);
+  }, [clearScheduled, scheduleTimeout, scrollTo]);
 
   const notifyRouteExitComplete = useCallback(() => {
+    clearScheduled();
     if (hashRef.current) {
       scheduleTimeout(() => {
         ScrollTrigger.refresh();
@@ -208,16 +229,17 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     scheduleTimeout(() => {
       ScrollTrigger.refresh();
     }, 120);
-  }, [scheduleTimeout, scrollTo]);
+  }, [clearScheduled, scheduleTimeout, scrollTo]);
 
   // Same-pathname hash changes or direct initial hash entry
   useEffect(() => {
     if (!hash) return;
+    clearScheduled();
     scheduleTimeout(() => {
       ScrollTrigger.refresh();
       scrollTo(hash, false);
     }, 200);
-  }, [pathname, hash, scheduleTimeout, scrollTo]);
+  }, [pathname, hash, clearScheduled, scheduleTimeout, scrollTo]);
 
   const value = useMemo(
     () => ({ scrollTo, pause, resume, notifyRouteExitComplete, registerHashReady }),
