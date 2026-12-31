@@ -31,7 +31,7 @@ export function BookPage() {
         setError(
           err instanceof ApiClientError
             ? err.message
-            : 'Unable to load available rooms right now.',
+            : 'Unable to load available residences right now.',
         );
       })
       .finally(() => setLoading(false));
@@ -49,59 +49,57 @@ export function BookPage() {
   };
 
   if (loading) {
-    return <PageLoader label="Preparing reservation form…" />;
+    return <PageLoader label="Preparing reservation studio" />;
   }
 
   return (
-    <div className="py-10 lg:py-16">
+    <div className="py-12 lg:py-16">
       <div className="editorial-container">
         <Link
           to="/rooms"
-          className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-mutedstone transition-colors hover:text-espresso"
+          className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-slateink transition-colors hover:text-ocean"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Rooms
+          Back to Residences
         </Link>
 
-        <header className="mt-5 max-w-2xl">
-          <p className="editorial-eyebrow">Direct Reservation</p>
-          <h1 className="mt-2 font-serif text-4xl text-espresso sm:text-5xl">
+        <header className="mt-6 max-w-2xl pb-10">
+          <p className="editorial-eyebrow">Direct Reservation Studio</p>
+          <h1 className="mt-3 font-serif text-5xl leading-[1.03] text-ocean sm:text-6xl">
             Complete Your Stay
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-mutedstone sm:text-base">
-            Every booking receives a unique confirmation code and server-verified pricing
-            protected against overlapping dates.
+          <p className="mt-3.5 text-sm leading-[1.85] text-slateink sm:text-base">
+            Every booking issues a protected reference code and server-verified pricing
+            guarded against overlapping dates.
           </p>
         </header>
 
-        <div className="mt-10">
-          {error ? (
-            <ErrorBanner
-              title="Reservation form unavailable"
-              message={error}
-              onRetry={fetchRooms}
-            />
-          ) : rooms.length === 0 ? (
-            <EmptyState
-              title="No rooms currently open"
-              description="All accommodations are temporarily paused for new reservations. Please check back shortly."
-              action={
-                <Link to="/" className="btn-secondary">
-                  Return Home
-                </Link>
-              }
-            />
-          ) : (
-            <BookingForm
-              rooms={rooms}
-              initialRoomId={initialRoomId}
-              initialCheckIn={initialCheckIn}
-              initialCheckOut={initialCheckOut}
-              initialGuests={initialGuests}
-              onSuccess={handleSuccess}
-            />
-          )}
-        </div>
+        {error ? (
+          <ErrorBanner
+            title="Reservation form unavailable"
+            message={error}
+            onRetry={fetchRooms}
+          />
+        ) : rooms.length === 0 ? (
+          <EmptyState
+            title="No rooms currently open"
+            description="All residences are temporarily paused for new reservations. Please check back shortly."
+            action={
+              <Link to="/" className="btn-secondary">
+                Return Home
+              </Link>
+            }
+          />
+        ) : (
+          <BookingForm
+            rooms={rooms}
+            initialRoomId={initialRoomId}
+            initialCheckIn={initialCheckIn}
+            initialCheckOut={initialCheckOut}
+            initialGuests={initialGuests}
+            onSuccess={handleSuccess}
+          />
+        )}
       </div>
     </div>
   );
