@@ -10,7 +10,9 @@ export function Footer() {
       <div className="editorial-container py-16 lg:py-20">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <BrandLogo inverted />
+            <Link to="/" aria-label="Aurelia Grand Hotel home" className="inline-flex items-center bg-transparent">
+              <BrandLogo tone="ivory" sizeClassName="h-[36px] lg:h-[44px]" />
+            </Link>
             <p className="mt-6 max-w-sm text-sm leading-[1.8] text-porcelain/75">
               Limestone architecture, open horizon terraces, and quiet residences along the
               waterfront promenade. Direct reservations with transparent nightly rates.
