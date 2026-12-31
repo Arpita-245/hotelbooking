@@ -552,7 +552,7 @@ export function BookingForm({
       </div>
 
       {/* Right: Sticky Live Folio Estimate */}
-      <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reservation summary">
+      <aside className="lg:sticky lg:top-[104px] lg:col-span-5" aria-label="Reservation summary">
         <div className="overflow-hidden border border-limestone bg-chalk shadow-card">
           <RoomImage
             src={selectedRoom.imageUrl}
