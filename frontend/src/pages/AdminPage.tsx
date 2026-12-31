@@ -376,7 +376,7 @@ export function AdminPage() {
               >
                 {metric.label}
               </p>
-              <p className="mt-2 font-serif text-4xl leading-none tabular-nums">
+              <p className="mt-2 font-serif text-4xl leading-none lining-nums tabular-nums">
                 {metric.value}
               </p>
             </div>
@@ -612,7 +612,7 @@ export function AdminPage() {
                         </div>
                       </dl>
                       <div className="flex items-center justify-between border-t border-limestone pt-3">
-                        <span className="font-serif text-2xl text-ocean tabular-nums">
+                        <span className="font-serif text-2xl text-ocean lining-nums tabular-nums">
                           {formatCurrencyExact(b.totalAmount)}
                         </span>
                         <div className="flex items-center gap-2">
