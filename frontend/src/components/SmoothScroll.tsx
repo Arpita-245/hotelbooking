@@ -16,6 +16,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface ScrollContextValue {
   scrollTo: (target: number | string | HTMLElement, immediate?: boolean) => void;
+  notifyRouteExitComplete: () => void;
 }
 
 const ScrollContext = createContext<ScrollContextValue>({
@@ -27,6 +28,7 @@ const ScrollContext = createContext<ScrollContextValue>({
       el?.scrollIntoView({ behavior: immediate ? 'auto' : 'smooth' });
     }
   },
+  notifyRouteExitComplete: () => {},
 });
 
 export function useSmoothScroll() {
@@ -36,6 +38,11 @@ export function useSmoothScroll() {
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const { pathname, hash } = useLocation();
   const lenisRef = useRef<Lenis | null>(null);
+  const hashRef = useRef(hash);
+
+  useEffect(() => {
+    hashRef.current = hash;
+  }, [hash]);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,7 +80,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
   const scrollTo = useCallback((target: number | string | HTMLElement, immediate = false) => {
     const lenis = lenisRef.current;
     if (lenis) {
-      lenis.scrollTo(target, { immediate, offset: typeof target === 'number' ? 0 : -88 });
+      lenis.scrollTo(target, { immediate, offset: typeof target === 'number' ? 0 : -84 });
       return;
     }
     if (typeof target === 'number') {
@@ -82,27 +89,40 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     }
     const el = typeof target === 'string' ? document.querySelector(target) : target;
     if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 88;
+      const top = el.getBoundingClientRect().top + window.scrollY - 84;
       window.scrollTo({ top: Math.max(0, top), behavior: immediate ? 'auto' : 'smooth' });
     }
   }, []);
 
-  // Scroll to top or hash target smoothly on route transitions
-  useEffect(() => {
-    if (hash) {
-      const timer = window.setTimeout(() => {
-        scrollTo(hash, false);
+  // Invoked by AnimatePresence onExitComplete so exiting routes never snap mid-fade.
+  const notifyRouteExitComplete = useCallback(() => {
+    if (hashRef.current) {
+      window.setTimeout(() => {
+        scrollTo(hashRef.current, false);
+        ScrollTrigger.refresh();
       }, 120);
-      return () => window.clearTimeout(timer);
+      return;
     }
     scrollTo(0, true);
-    const refreshTimer = window.setTimeout(() => {
+    window.setTimeout(() => {
       ScrollTrigger.refresh();
-    }, 180);
-    return () => window.clearTimeout(refreshTimer);
+    }, 120);
+  }, [scrollTo]);
+
+  // Handle initial page load with a hash or same-pathname hash changes
+  useEffect(() => {
+    if (!hash) return;
+    const timer = window.setTimeout(() => {
+      scrollTo(hash, false);
+      ScrollTrigger.refresh();
+    }, 200);
+    return () => window.clearTimeout(timer);
   }, [pathname, hash, scrollTo]);
 
-  const value = useMemo(() => ({ scrollTo }), [scrollTo]);
+  const value = useMemo(
+    () => ({ scrollTo, notifyRouteExitComplete }),
+    [scrollTo, notifyRouteExitComplete],
+  );
 
   return <ScrollContext.Provider value={value}>{children}</ScrollContext.Provider>;
 }
