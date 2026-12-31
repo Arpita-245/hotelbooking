@@ -1,15 +1,13 @@
 import { Router } from 'express';
 import { requireAdmin } from '../../middleware/auth';
 import { asyncHandler } from '../../middleware/validate';
-import { getAdminStats } from './admin.service';
+import * as adminController from './admin.controller';
 
 export const adminRouter = Router();
 
-adminRouter.get(
-  '/stats',
-  requireAdmin,
-  asyncHandler(async (_req, res) => {
-    const stats = await getAdminStats();
-    res.status(200).json({ data: stats });
-  }),
-);
+adminRouter.use(requireAdmin);
+
+adminRouter.get('/stats', asyncHandler(adminController.getStats));
+adminRouter.get('/customers', asyncHandler(adminController.getCustomers));
+adminRouter.get('/audit-logs', asyncHandler(adminController.getAuditLogs));
+adminRouter.get('/bookings/export', asyncHandler(adminController.exportBookingsCsv));
