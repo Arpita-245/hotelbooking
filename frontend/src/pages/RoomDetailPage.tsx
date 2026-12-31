@@ -78,13 +78,13 @@ export function RoomDetailPage() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         heroWrapRef.current,
-        { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.03 },
+        { scale: 1.03, opacity: 0.92 },
         {
-          clipPath: 'inset(0% 0% 0% 0%)',
           scale: 1,
-          duration: 0.95,
+          opacity: 1,
+          duration: 0.85,
           ease: 'power3.out',
-          clearProps: 'clipPath,transform',
+          clearProps: 'transform,opacity',
         },
       );
     }, heroWrapRef);
@@ -105,7 +105,8 @@ export function RoomDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Residences
         </Link>
-        <div className="mt-8">
+        <h1 className="mt-6 font-serif text-4xl text-ocean">Residence Unavailable</h1>
+        <div className="mt-5">
           <ErrorBanner
             title="Residence not found"
             message={error ?? 'This accommodation could not be located.'}
@@ -199,9 +200,9 @@ export function RoomDetailPage() {
               <h2 className="mt-1.5 font-serif text-3xl text-ocean">Included Amenities</h2>
               {room.amenities.length > 0 ? (
                 <ul className="mt-5 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-2 sm:gap-x-8">
-                  {room.amenities.map((amenity) => (
+                  {room.amenities.map((amenity, idx) => (
                     <li
-                      key={amenity}
+                      key={`${amenity}-${idx}`}
                       className="flex items-center gap-3 py-3 text-sm text-ocean"
                     >
                       <Check className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.5} />
