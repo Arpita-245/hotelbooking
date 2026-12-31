@@ -11,6 +11,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/book': 'Complete Your Stay | Aurelia Grand Hotel',
   '/bookings': 'My Stays & Reservation Lookup | Aurelia Grand Hotel',
   '/login': 'Sign In | Aurelia Grand Hotel',
+  '/profile': 'Account Profile | Aurelia Grand Hotel',
   '/admin': 'Staff Management Console | Aurelia Grand Hotel',
 };
 
