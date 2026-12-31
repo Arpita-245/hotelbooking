@@ -26,32 +26,30 @@ export function RoomImage({
   eager = false,
   highPriority = false,
 }: RoomImageProps) {
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(highPriority);
   const [disableWebp, setDisableWebp] = useState(false);
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    setLoaded(false);
+    setLoaded(highPriority);
     setDisableWebp(false);
     setFailed(false);
-  }, [src]);
+  }, [src, highPriority]);
 
   useEffect(() => {
     const img = imgRef.current;
     if (!img) return;
-    if (highPriority) {
-      img.setAttribute('fetchpriority', 'high');
-    } else {
-      img.removeAttribute('fetchpriority');
-    }
     if (img.complete && img.naturalWidth > 0) {
       setLoaded(true);
     }
-  }, [highPriority, disableWebp, src]);
+  }, [disableWebp, src]);
 
   const { webpSrc, fallbackSrc } = getPictureSources(src);
   const useWebp = Boolean(webpSrc) && !disableWebp;
+  const fetchPriorityAttr = highPriority
+    ? ({ fetchpriority: 'high' } as Record<string, string>)
+    : {};
 
   const handleError = () => {
     if (useWebp) {
@@ -78,7 +76,7 @@ export function RoomImage({
           className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-sand via-porcelain to-[#DED7C9] px-6 text-center text-ocean"
         >
           <div className="mb-3 flex h-11 w-11 items-center justify-center border border-bronze/50 bg-chalk/80">
-            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.5} />
+            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <span className="font-serif text-base tracking-[0.06em] text-ocean">
             Aurelia Grand
@@ -95,7 +93,8 @@ export function RoomImage({
             src={fallbackSrc}
             alt={alt}
             loading={eager || highPriority ? 'eager' : 'lazy'}
-            decoding={eager || highPriority ? 'sync' : 'async'}
+            decoding={highPriority ? 'auto' : 'async'}
+            {...fetchPriorityAttr}
             onLoad={() => setLoaded(true)}
             onError={handleError}
             className={`h-full w-full object-cover transition-opacity duration-500 ${
