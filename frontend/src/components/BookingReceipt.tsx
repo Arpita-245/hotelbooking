@@ -43,7 +43,7 @@ export function BookingReceipt({
         <BrandLogo inverted />
         <div className="flex flex-wrap items-center gap-4 sm:justify-end">
           <div className="sm:text-right">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-bronze">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-sand/90">
               Official Reservation Folio
             </p>
             <p className="mt-1 text-xs text-porcelain/75 tabular-nums">
