@@ -63,8 +63,13 @@ function isApiError(value: unknown): value is ApiError {
 }
 
 let inflightRefresh: Promise<boolean> | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
 
-async function tryRefreshSession(): Promise<boolean> {
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler;
+}
+
+export async function refreshAuthSession(): Promise<boolean> {
   if (inflightRefresh) {
     return inflightRefresh;
   }
@@ -84,6 +89,12 @@ async function tryRefreshSession(): Promise<boolean> {
 function hasSessionHintCookie(): boolean {
   if (typeof document === 'undefined') return false;
   return document.cookie.split(';').some((part) => part.trim() === 'agh_has_session=1');
+}
+
+function notifySessionExpired(): void {
+  if (sessionExpiredHandler) {
+    sessionExpiredHandler();
+  }
 }
 
 async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
@@ -119,22 +130,6 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
     );
   }
 
-  // Transparent single-flight refresh on expired 15m access token (never loops or triggers for anonymous guests)
-  if (
-    response.status === 401 &&
-    !skipRefresh &&
-    !bookingToken &&
-    !path.startsWith('/auth/login') &&
-    !path.startsWith('/auth/register') &&
-    !path.startsWith('/auth/refresh') &&
-    hasSessionHintCookie()
-  ) {
-    const refreshed = await tryRefreshSession();
-    if (refreshed) {
-      return apiRequest<T>(path, { ...options, skipRefresh: true });
-    }
-  }
-
   let payload: unknown = null;
   const contentType = response.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
@@ -143,6 +138,26 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
     } catch {
       payload = null;
     }
+  }
+
+  const errorCode = isApiError(payload) ? payload.error.code : undefined;
+
+  // Transparent single-flight refresh on expired 15m access token (never loops, never refreshes wrong credentials)
+  if (
+    response.status === 401 &&
+    !skipRefresh &&
+    !bookingToken &&
+    errorCode !== 'INVALID_CREDENTIALS' &&
+    !path.startsWith('/auth/login') &&
+    !path.startsWith('/auth/register') &&
+    !path.startsWith('/auth/refresh') &&
+    hasSessionHintCookie()
+  ) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      return apiRequest<T>(path, { ...options, skipRefresh: true });
+    }
+    notifySessionExpired();
   }
 
   if (!response.ok) {
@@ -331,12 +346,77 @@ export const api = {
     return apiRequest<AuditLogEntry[]>(`/admin/audit-logs${qs}`, { signal });
   },
 
-  getBookingsExportUrl(params: { search?: string; status?: string } = {}): string {
+  async downloadBookingsCsv(
+    params: {
+      search?: string;
+      status?: string;
+      sortBy?: string;
+      sortDir?: string;
+    } = {},
+    skipRefresh = false,
+  ): Promise<{ blob: Blob; filename: string; truncated: boolean }> {
     const qs = buildQuery({
       search: params.search?.trim() || undefined,
       status: params.status || undefined,
+      sortBy: params.sortBy || undefined,
+      sortDir: params.sortDir || undefined,
     });
-    return `${BASE_URL}/admin/bookings/export${qs}`;
+    let response: Response;
+    try {
+      response = await fetch(`${BASE_URL}/admin/bookings/export${qs}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'text/csv' },
+      });
+    } catch {
+      throw new ApiClientError(
+        0,
+        'NETWORK_ERROR',
+        'Unable to reach the reservation server to export CSV.',
+      );
+    }
+
+    if (response.status === 401 && !skipRefresh && hasSessionHintCookie()) {
+      const refreshed = await refreshAuthSession();
+      if (refreshed) {
+        return api.downloadBookingsCsv(params, true);
+      }
+      notifySessionExpired();
+    }
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      const contentType = response.headers.get('content-type') ?? '';
+      if (contentType.includes('application/json')) {
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+      }
+      if (isApiError(payload)) {
+        throw new ApiClientError(
+          response.status,
+          payload.error.code || 'API_ERROR',
+          payload.error.message,
+          payload.error.details,
+        );
+      }
+      throw new ApiClientError(
+        response.status,
+        'API_ERROR',
+        `CSV export failed with status ${response.status}.`,
+      );
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return {
+      blob,
+      filename: match?.[1] ?? 'aurelia-bookings.csv',
+      truncated: response.headers.get('x-export-truncated') === 'true',
+    };
   },
 
   createRoom(payload: UpsertRoomPayload) {
