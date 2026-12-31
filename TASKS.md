@@ -1,6 +1,6 @@
 # TASKS.md — 120-Minute Execution Plan
 
-**Deadline:** 120 minutes | **Current State:** Phase 2 ACTIVE — parallel subagents running.
+**Deadline:** 120 minutes | **Current State:** ALL PHASES COMPLETE & VERIFIED — live QA passed, screenshots captured, pushed to GitHub (`Arpita-245/hotelbooking`).
 
 ---
 
@@ -9,10 +9,10 @@
 | Phase | Window | Mode | Owner(s) | Status |
 |---|---|---|---|---|
 | **Phase 1 — Architecture & Orchestration** | `00–10m` | Sequential | Coordinator | ✅ Complete & approved (with security/UI refinements) |
-| **Phase 2 — Parallel Build** | `10–60m` | **Parallel (5 streams)** | Agent 01 (`database/`), Agent 02 (`backend/src/`), Agent 03 (`frontend/`), Agent 04 (`backend/tests/` authoring), Media (`frontend/public/images/`) | 🔄 In Progress |
-| **Phase 3 — Integration, DB Tests & Browser QA** | `60–85m` | Coordinated | Agent 04 (run tests vs `hotel_booking_test`) + `browser` (live desktop + mobile) | ⏳ Pending |
-| **Phase 4 — Code Review & Hardening** | `85–105m` | Audit → Fix | Agent 05 (read-only audit as modules land) → targeted fixes | ⏳ Pending |
-| **Phase 5 — Docs, Screenshots & Final Verification** | `105–120m` | Parallel | Agent 04 (`README.md`, `docs/screenshots/`) + Coordinator | ⏳ Pending |
+| **Phase 2 — Parallel Build** | `10–60m` | **Parallel (5 streams)** | Agent 01 (`database/`), Agent 02 (`backend/src/`), Agent 03 (`frontend/`), Agent 04 (`backend/tests/`), Media (`frontend/public/images/`) | ✅ Complete |
+| **Phase 3 — Integration, DB Tests & Browser QA** | `60–85m` | Coordinated | Agent 04 (`16/16` Vitest vs `hotel_booking_test`) + `browser` (5 breakpoints + E2E) | ✅ Complete |
+| **Phase 4 — Code Review & Hardening** | `85–105m` | Audit → Fix | Agent 05 (DB, Backend, Frontend, Motion audits) → all `HIGH`/`MEDIUM` fixed | ✅ Complete |
+| **Phase 5 — Brand Assets, Docs, Screenshots & Final Push** | `105–120m` | Parallel | Brand CSS-mask logo + monogram favicons + `README.md` + 8 `docs/screenshots/` | ✅ Complete |
 
 ---
 
