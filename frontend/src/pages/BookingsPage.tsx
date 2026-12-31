@@ -265,7 +265,7 @@ export function BookingsPage() {
           ) : !user ? (
             <EmptyState
               title="Sign in to view your stay history"
-              description="Guest accounts gather every reservation tied to your email address for direct receipt access and cancellation."
+              description="Reservations created while signed in appear here automatically. Earlier guest stays can be retrieved above with your reference code and email."
               action={
                 <Link to="/login?next=/bookings" className="btn-primary">
                   Sign In or Register
