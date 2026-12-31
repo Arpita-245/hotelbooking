@@ -250,7 +250,7 @@ export function RoomDetailPage() {
           </div>
 
           {/* Sticky Reservation Panel */}
-          <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reserve this residence">
+          <aside className="lg:sticky lg:top-[104px] lg:col-span-5" aria-label="Reserve this residence">
             <div className="border border-limestone bg-chalk p-6 shadow-card sm:p-7">
               <div className="flex items-baseline justify-between border-b border-limestone pb-4">
                 <div>
