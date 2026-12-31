@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { api, ApiClientError } from '../lib/api';
 import { addDaysISO, diffNights, todayISO } from '../lib/dates';
 import { calculateStayTotal, formatCurrencyExact, pluralize } from '../lib/format';
-import type { Booking, Room } from '../types/api';
+import type { Booking, ModifyBookingPayload, Room } from '../types/api';
 import { ErrorBanner } from './ErrorBanner';
 import { useSmoothScroll } from './SmoothScroll';
+
+const MAX_STAY_NIGHTS = 30;
 
 interface ModifyBookingModalProps {
   booking: Booking | null;
@@ -22,8 +24,11 @@ export function ModifyBookingModal({
 }: ModifyBookingModalProps) {
   const { pause, resume } = useSmoothScroll();
   const today = todayISO();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
 
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [roomsError, setRoomsError] = useState<string | null>(null);
   const [roomId, setRoomId] = useState<number>(0);
   const [checkInDate, setCheckInDate] = useState('');
   const [checkOutDate, setCheckOutDate] = useState('');
@@ -33,6 +38,10 @@ export function ModifyBookingModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     if (!booking) return;
     setRoomId(booking.roomId);
     setCheckInDate(booking.checkInDate);
@@ -40,13 +49,15 @@ export function ModifyBookingModal({
     setGuests(booking.guests);
     setSpecialRequests(booking.specialRequests ?? '');
     setError(null);
+    setRoomsError(null);
 
     const controller = new AbortController();
     api
       .getRooms({}, controller.signal)
       .then((res) => setRooms(res.data))
-      .catch(() => {
-        // Keep current room selectable via booking metadata
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setRoomsError('Could not load alternate residences. You can still adjust dates, guests, or notes.');
       });
 
     return () => controller.abort();
@@ -55,12 +66,35 @@ export function ModifyBookingModal({
   useEffect(() => {
     if (!booking) return;
     const prevOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
     pause();
 
+    const firstFocus = dialogRef.current?.querySelector<HTMLElement>(
+      'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled])',
+    );
+    firstFocus?.focus();
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !saving) {
-        onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKey);
@@ -68,18 +102,22 @@ export function ModifyBookingModal({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
       resume();
+      previouslyFocused?.focus?.();
     };
-  }, [booking, saving, onClose, pause, resume]);
+  }, [booking, saving, pause, resume]);
 
   if (!booking) return null;
 
+  const hasCurrentRoomInList = rooms.some((r) => r.id === booking.roomId);
   const selectedRoom = rooms.find((r) => r.id === roomId);
   const maxGuests = selectedRoom?.maxGuests ?? Math.max(booking.guests, 4);
+  const effectiveGuests = Math.min(guests, maxGuests);
   const ratePerNight =
     roomId === booking.roomId
       ? booking.pricePerNightSnapshot
       : (selectedRoom?.pricePerNight ?? booking.pricePerNightSnapshot);
   const nights = checkInDate && checkOutDate ? Math.max(0, diffNights(checkInDate, checkOutDate)) : 0;
+  const stayRangeInvalid = nights <= 0 || nights > MAX_STAY_NIGHTS;
   const estimate = nights > 0 ? calculateStayTotal(ratePerNight, nights) : 0;
 
   const handleSubmit = async (event: FormEvent) => {
@@ -89,20 +127,31 @@ export function ModifyBookingModal({
       setError('Check-out date must be after check-in date.');
       return;
     }
+    if (nights > MAX_STAY_NIGHTS) {
+      setError(`Stays cannot exceed ${MAX_STAY_NIGHTS} nights.`);
+      return;
+    }
+    if (checkInDate !== booking.checkInDate && checkInDate < today) {
+      setError(`New check-in date must be on or after ${today}.`);
+      return;
+    }
+
+    const payload: ModifyBookingPayload = {};
+    if (roomId !== booking.roomId) payload.roomId = roomId;
+    if (checkInDate !== booking.checkInDate) payload.checkInDate = checkInDate;
+    if (checkOutDate !== booking.checkOutDate) payload.checkOutDate = checkOutDate;
+    if (effectiveGuests !== booking.guests) payload.guests = effectiveGuests;
+    const nextNotes = specialRequests.trim() || null;
+    if (nextNotes !== (booking.specialRequests ?? null)) payload.specialRequests = nextNotes;
+
+    if (Object.keys(payload).length === 0) {
+      onClose();
+      return;
+    }
 
     setSaving(true);
     try {
-      const res = await api.modifyBooking(
-        booking.referenceCode,
-        {
-          roomId,
-          checkInDate,
-          checkOutDate,
-          guests,
-          specialRequests: specialRequests.trim() || null,
-        },
-        bookingToken,
-      );
+      const res = await api.modifyBooking(booking.referenceCode, payload, bookingToken);
       onUpdated(res.data);
       onClose();
     } catch (err) {
@@ -131,6 +180,7 @@ export function ModifyBookingModal({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
         data-lenis-prevent
         className="relative z-10 w-full max-w-lg border border-limestone bg-chalk p-6 shadow-floating sm:p-8"
       >
@@ -150,8 +200,9 @@ export function ModifyBookingModal({
         </h2>
 
         {error && <ErrorBanner className="mt-4" title="Modification failed" message={error} />}
+        {roomsError && <p className="mt-3 text-xs text-slateink">{roomsError}</p>}
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-5">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-5">
           <div>
             <label htmlFor="modify-room" className="editorial-label">
               Residence
@@ -159,21 +210,27 @@ export function ModifyBookingModal({
             <select
               id="modify-room"
               value={roomId}
-              onChange={(e) => setRoomId(Number(e.target.value))}
+              onChange={(e) => {
+                const nextRoomId = Number(e.target.value);
+                setRoomId(nextRoomId);
+                const nextRoom = rooms.find((r) => r.id === nextRoomId);
+                if (nextRoom && guests > nextRoom.maxGuests) {
+                  setGuests(nextRoom.maxGuests);
+                }
+              }}
               className="editorial-input-underline"
             >
-              {rooms.length === 0 ? (
+              {!hasCurrentRoomInList && (
                 <option value={booking.roomId}>
-                  {booking.roomName} ({formatCurrencyExact(booking.pricePerNightSnapshot)}/night)
+                  {booking.roomName} ({formatCurrencyExact(booking.pricePerNightSnapshot)}/night, current)
                 </option>
-              ) : (
-                rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.name} ({room.roomType}, {formatCurrencyExact(room.pricePerNight)}/night, up to{' '}
-                    {room.maxGuests})
-                  </option>
-                ))
               )}
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name} ({room.roomType}, {formatCurrencyExact(room.pricePerNight)}/night, up to{' '}
+                  {room.maxGuests})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -185,7 +242,7 @@ export function ModifyBookingModal({
               <input
                 id="modify-check-in"
                 type="date"
-                min={today}
+                min={booking.checkInDate < today ? booking.checkInDate : today}
                 required
                 value={checkInDate}
                 onChange={(e) => {
@@ -220,7 +277,7 @@ export function ModifyBookingModal({
             </label>
             <select
               id="modify-guests"
-              value={Math.min(guests, maxGuests)}
+              value={effectiveGuests}
               onChange={(e) => setGuests(Number(e.target.value))}
               className="editorial-input-underline tabular-nums"
             >
@@ -246,22 +303,27 @@ export function ModifyBookingModal({
             />
           </div>
 
-          {nights > 0 && (
+          {nights > 0 ? (
             <div className="flex items-baseline justify-between border-t border-limestone pt-4">
               <span className="text-xs text-slateink tabular-nums">
-                {formatCurrencyExact(ratePerNight)} &times; {pluralize(nights, 'night')} (verified on server)
+                {formatCurrencyExact(ratePerNight)} &times; {pluralize(nights, 'night')}
+                {nights > MAX_STAY_NIGHTS ? ` (max ${MAX_STAY_NIGHTS} nights)` : ' (verified on server)'}
               </span>
               <span className="font-serif text-3xl text-ocean tabular-nums">
                 {formatCurrencyExact(estimate)}
               </span>
             </div>
+          ) : (
+            <p className="border-t border-limestone pt-4 text-xs text-terracotta-dark">
+              Select a valid check-out date after check-in.
+            </p>
           )}
 
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} disabled={saving} className="btn-secondary px-5 py-2.5">
               Keep Current
             </button>
-            <button type="submit" disabled={saving} className="btn-primary px-6 py-2.5">
+            <button type="submit" disabled={saving || stayRangeInvalid} className="btn-primary px-6 py-2.5">
               {saving ? 'Updating...' : 'Save Changes'}
             </button>
           </div>
