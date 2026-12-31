@@ -204,7 +204,8 @@ INSERT INTO bookings (
     price_per_night_snapshot,
     total_amount,
     status,
-    special_requests
+    special_requests,
+    cancelled_at
 )
 SELECT
     b.reference_code,
@@ -218,7 +219,8 @@ SELECT
     r.price_per_night,
     ROUND(r.price_per_night * (b.check_out_date - b.check_in_date), 2),
     b.status,
-    b.special_requests
+    b.special_requests,
+    CASE WHEN b.status = 'cancelled' THEN NOW() ELSE NULL END
 FROM (
     VALUES
         (
