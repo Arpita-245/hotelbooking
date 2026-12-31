@@ -148,7 +148,7 @@ export async function findBookingByReferenceAndEmail(
     `SELECT ${BOOKING_JOIN_COLUMNS}
      FROM bookings b
      INNER JOIN rooms r ON r.id = b.room_id
-     WHERE UPPER(b.reference_code) = UPPER($1)
+     WHERE b.reference_code = UPPER($1)
        AND LOWER(b.customer_email) = LOWER($2)
      LIMIT 1`,
     [referenceCode, customerEmail],
@@ -175,7 +175,7 @@ export async function findBookingByReferenceCode(
     `SELECT ${BOOKING_JOIN_COLUMNS}
      FROM bookings b
      INNER JOIN rooms r ON r.id = b.room_id
-     WHERE UPPER(b.reference_code) = UPPER($1)
+     WHERE b.reference_code = UPPER($1)
      LIMIT 1`,
     [referenceCode],
   );
