@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   CalendarDays,
@@ -67,7 +68,9 @@ export function BookingForm({
     }
     return addDaysISO(start, 3);
   });
-  const [guests, setGuests] = useState<number>(initialGuests && initialGuests >= 1 ? initialGuests : 1);
+  const [guests, setGuests] = useState<number>(
+    initialGuests && initialGuests >= 1 ? initialGuests : 1,
+  );
   const [specialRequests, setSpecialRequests] = useState('');
 
   const [bookedRanges, setBookedRanges] = useState<BookedRange[]>([]);
@@ -77,7 +80,6 @@ export function BookingForm({
   const [formError, setFormError] = useState<{ code: string; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  // Keep user prefill in sync once auth resolves (only if user hasn't typed yet)
   useEffect(() => {
     if (user) {
       setCustomerName((prev) => prev || user.fullName);
@@ -90,14 +92,12 @@ export function BookingForm({
     [rooms, roomId],
   );
 
-  // Clamp guests if room changes to smaller capacity
   useEffect(() => {
     if (selectedRoom && guests > selectedRoom.maxGuests) {
       setGuests(selectedRoom.maxGuests);
     }
   }, [selectedRoom, guests]);
 
-  // Fetch non-PII reserved windows for selected room
   useEffect(() => {
     if (!selectedRoom) {
       setBookedRanges([]);
@@ -114,7 +114,6 @@ export function BookingForm({
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        // Non-fatal: server will still enforce overlap protection on submit
         setBookedRanges([]);
       })
       .finally(() => {
@@ -156,15 +155,15 @@ export function BookingForm({
   const validateClient = (): Record<string, string[]> => {
     const errors: Record<string, string[]> = {};
     if (!selectedRoom) {
-      errors.roomId = ['Please select a suite or room.'];
+      errors.roomId = ['Please select a residence.'];
     }
     const trimmedName = customerName.trim();
     if (trimmedName.length < 2 || trimmedName.length > 120) {
-      errors.customerName = ['Please enter the primary guest name (2–120 characters).'];
+      errors.customerName = ['Enter the primary guest name (2 to 120 characters).'];
     }
     const trimmedEmail = customerEmail.trim();
     if (!EMAIL_RE.test(trimmedEmail) || trimmedEmail.length > 255) {
-      errors.customerEmail = ['Please enter a valid email address for your receipt.'];
+      errors.customerEmail = ['Enter a valid email address for your folio receipt.'];
     }
     if (!isValidISODate(checkInDate) || checkInDate < today) {
       errors.checkInDate = ['Check-in date must be today or a future date.'];
@@ -172,7 +171,9 @@ export function BookingForm({
     if (!isValidISODate(checkOutDate) || checkOutDate <= checkInDate) {
       errors.checkOutDate = ['Check-out date must be at least one day after check-in.'];
     } else if (nights > 30) {
-      errors.checkOutDate = ['Online reservations support stays up to 30 nights. Contact concierge for extended stays.'];
+      errors.checkOutDate = [
+        'Online reservations support stays up to 30 nights. Contact concierge for extended stays.',
+      ];
     }
     if (selectedRoom && (guests < 1 || guests > selectedRoom.maxGuests)) {
       errors.guests = [`Guests must be between 1 and ${selectedRoom.maxGuests} for this room.`];
@@ -223,7 +224,6 @@ export function BookingForm({
         if (err.details) {
           setFieldErrors(err.details);
         }
-        // Refresh reserved windows after a conflict so the user sees updated dates
         if (err.code === 'BOOKING_CONFLICT' && selectedRoom) {
           api
             .getRoomById(selectedRoom.id)
@@ -247,24 +247,24 @@ export function BookingForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start"
+      className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start"
     >
-      {/* Left Column: Guest & Stay Details */}
-      <div className="space-y-8 lg:col-span-7">
+      {/* Left: Architectural Reservation Form */}
+      <div className="space-y-10 lg:col-span-7">
         {formError && (
           <div
             role="alert"
-            className={`rounded-sm border px-5 py-4 ${
+            className={`border px-5 py-4 ${
               formError.code === 'BOOKING_CONFLICT' || formError.code === 'ROOM_UNAVAILABLE'
-                ? 'border-amber-300 bg-amber-50 text-amber-950'
-                : 'border-rose-200 bg-rose-50 text-rose-950'
+                ? 'border-terracotta/45 bg-terracotta-soft text-bark'
+                : 'border-cancelled-ink/30 bg-cancelled-bg text-cancelled-ink'
             }`}
           >
             <div className="flex items-start gap-3">
               <AlertTriangle
                 className={`mt-0.5 h-5 w-5 shrink-0 ${
                   formError.code === 'BOOKING_CONFLICT' || formError.code === 'ROOM_UNAVAILABLE'
-                    ? 'text-amber-700'
+                    ? 'text-terracotta'
                     : 'text-cancelled-ink'
                 }`}
               />
@@ -273,21 +273,21 @@ export function BookingForm({
                   {formError.code === 'BOOKING_CONFLICT'
                     ? 'Selected dates are no longer available'
                     : formError.code === 'ROOM_UNAVAILABLE'
-                      ? 'Room currently unavailable'
+                      ? 'Residence currently unavailable'
                       : 'Could not confirm reservation'}
                 </p>
-                <p className="mt-1 text-sm leading-relaxed">{formError.message}</p>
+                <p className="mt-1 text-sm leading-relaxed text-bark">{formError.message}</p>
               </div>
             </div>
           </div>
         )}
 
-        {/* Section 1: Suite Selection */}
-        <div className="rounded-sm border border-stoneborder bg-white p-6 sm:p-8">
-          <p className="editorial-eyebrow">Step 01</p>
-          <h2 className="mt-1.5 font-serif text-2xl text-espresso">Select Your Sanctuary</h2>
+        {/* Step 01 */}
+        <div className="border-t border-limestone pt-8">
+          <p className="editorial-eyebrow">01 / Residence &amp; Dates</p>
+          <h2 className="mt-2 font-serif text-3xl text-ocean">Select Your Stay</h2>
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-7 space-y-6">
             <div>
               <label htmlFor="booking-room" className="editorial-label">
                 Room or Suite
@@ -300,11 +300,11 @@ export function BookingForm({
                   setFormError(null);
                 }}
                 aria-invalid={Boolean(getFieldError('roomId'))}
-                className="editorial-input"
+                className="editorial-input-underline text-base"
               >
                 {rooms.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name} — {r.roomType} ({formatCurrencyExact(r.pricePerNight)}/night, up to{' '}
+                    {r.name} ({r.roomType}, {formatCurrencyExact(r.pricePerNight)}/night, up to{' '}
                     {r.maxGuests})
                   </option>
                 ))}
@@ -314,10 +314,13 @@ export function BookingForm({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               <div>
-                <label htmlFor="booking-check-in" className="editorial-label flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 text-brass" />
+                <label
+                  htmlFor="booking-check-in"
+                  className="editorial-label flex items-center gap-1.5"
+                >
+                  <CalendarDays className="h-3.5 w-3.5 text-terracotta" />
                   Check-In
                 </label>
                 <input
@@ -327,7 +330,7 @@ export function BookingForm({
                   value={checkInDate}
                   onChange={(e) => handleCheckInChange(e.target.value)}
                   aria-invalid={Boolean(getFieldError('checkInDate'))}
-                  className="editorial-input tabular-nums"
+                  className="editorial-input-underline tabular-nums"
                 />
                 {getFieldError('checkInDate') && (
                   <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -337,8 +340,11 @@ export function BookingForm({
               </div>
 
               <div>
-                <label htmlFor="booking-check-out" className="editorial-label flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 text-brass" />
+                <label
+                  htmlFor="booking-check-out"
+                  className="editorial-label flex items-center gap-1.5"
+                >
+                  <CalendarDays className="h-3.5 w-3.5 text-terracotta" />
                   Check-Out
                 </label>
                 <input
@@ -356,7 +362,7 @@ export function BookingForm({
                     });
                   }}
                   aria-invalid={Boolean(getFieldError('checkOutDate'))}
-                  className="editorial-input tabular-nums"
+                  className="editorial-input-underline tabular-nums"
                 />
                 {getFieldError('checkOutDate') && (
                   <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -366,8 +372,11 @@ export function BookingForm({
               </div>
 
               <div>
-                <label htmlFor="booking-guests" className="editorial-label flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 text-brass" />
+                <label
+                  htmlFor="booking-guests"
+                  className="editorial-label flex items-center gap-1.5"
+                >
+                  <Users className="h-3.5 w-3.5 text-terracotta" />
                   Guests
                 </label>
                 <select
@@ -382,7 +391,7 @@ export function BookingForm({
                     });
                   }}
                   aria-invalid={Boolean(getFieldError('guests'))}
-                  className="editorial-input tabular-nums"
+                  className="editorial-input-underline tabular-nums"
                 >
                   {Array.from({ length: selectedRoom.maxGuests }, (_, idx) => idx + 1).map((n) => (
                     <option key={n} value={n}>
@@ -396,28 +405,27 @@ export function BookingForm({
               </div>
             </div>
 
-            {/* Live Overlap Warning (Non-PII) */}
             {overlappingRange && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+                className="flex items-start gap-2.5 border border-terracotta/45 bg-terracotta-soft px-4 py-3 text-xs text-bark"
               >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
                 <span>
-                  This suite already has a confirmed stay from{' '}
+                  This residence already has a confirmed stay from{' '}
                   <strong className="tabular-nums">
                     {formatDateRange(overlappingRange.checkInDate, overlappingRange.checkOutDate)}
                   </strong>
-                  . Please adjust your dates or select another room.
+                  . Adjust your dates or choose another room.
                 </span>
               </div>
             )}
 
             {!loadingRanges && bookedRanges.length > 0 && !overlappingRange && (
-              <div className="flex items-start gap-2.5 rounded-sm border border-stoneborder bg-alabaster px-4 py-3 text-xs text-mutedstone">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-brass" />
+              <div className="flex items-start gap-2.5 border-l-2 border-bronze bg-chalk px-4 py-3 text-xs text-slateink">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-ocean" />
                 <div>
-                  <span className="font-medium text-espresso">Reserved dates: </span>
+                  <span className="font-medium text-ocean">Reserved dates: </span>
                   <span className="tabular-nums">
                     {bookedRanges
                       .slice(0, 4)
@@ -431,13 +439,13 @@ export function BookingForm({
           </div>
         </div>
 
-        {/* Section 2: Primary Guest */}
-        <div className="rounded-sm border border-stoneborder bg-white p-6 sm:p-8">
-          <p className="editorial-eyebrow">Step 02</p>
-          <h2 className="mt-1.5 font-serif text-2xl text-espresso">Guest Details</h2>
+        {/* Step 02 */}
+        <div className="border-t border-limestone pt-8">
+          <p className="editorial-eyebrow">02 / Guest Ledger</p>
+          <h2 className="mt-2 font-serif text-3xl text-ocean">Primary Guest Details</h2>
 
-          <div className="mt-6 space-y-5">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="mt-7 space-y-6">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <label htmlFor="booking-name" className="editorial-label">
                   Full Name *
@@ -458,7 +466,7 @@ export function BookingForm({
                   }}
                   placeholder="Elena Vance"
                   aria-invalid={Boolean(getFieldError('customerName'))}
-                  className="editorial-input"
+                  className="editorial-input-underline"
                 />
                 {getFieldError('customerName') && (
                   <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -487,7 +495,7 @@ export function BookingForm({
                   }}
                   placeholder="you@example.com"
                   aria-invalid={Boolean(getFieldError('customerEmail'))}
-                  className="editorial-input"
+                  className="editorial-input-underline"
                 />
                 {getFieldError('customerEmail') && (
                   <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -500,9 +508,12 @@ export function BookingForm({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="booking-requests" className="editorial-label mb-0">
-                  Special Requests <span className="font-normal normal-case tracking-normal text-stone-500">(Optional)</span>
+                  Special Requests{' '}
+                  <span className="font-normal normal-case tracking-normal text-slateink/80">
+                    (Optional)
+                  </span>
                 </label>
-                <span className="text-[11px] text-mutedstone tabular-nums">
+                <span className="text-[11px] text-slateink tabular-nums">
                   {specialRequests.length}/500
                 </span>
               </div>
@@ -512,9 +523,9 @@ export function BookingForm({
                 maxLength={500}
                 value={specialRequests}
                 onChange={(e) => setSpecialRequests(e.target.value)}
-                placeholder="Late arrival time, feather-free bedding, quiet courtyard floor…"
+                placeholder="Late arrival time, feather-free bedding, quiet courtyard level..."
                 aria-invalid={Boolean(getFieldError('specialRequests'))}
-                className="editorial-input mt-1.5 resize-y"
+                className="editorial-input mt-2 resize-y"
               />
               {getFieldError('specialRequests') && (
                 <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -525,84 +536,107 @@ export function BookingForm({
           </div>
         </div>
 
-        {/* Submit on mobile appears nicely below form, on desktop also clearly accessible */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-2 text-xs text-mutedstone">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-brass" />
-            Instant confirmation with protected reservation reference code.
+        <div className="flex flex-col gap-4 border-t border-limestone pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-xs text-slateink">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-ocean" strokeWidth={1.6} />
+            Protected reservation folio issued immediately on confirmation.
           </p>
           <button
             type="submit"
             disabled={submitting || nights <= 0 || Boolean(overlappingRange)}
-            className="btn-primary px-8 py-3.5"
+            className="btn-primary px-9 py-3.5"
           >
-            {submitting ? 'Confirming Reservation…' : 'Confirm Reservation'}
+            {submitting ? 'Confirming Stay...' : 'Confirm Reservation'}
           </button>
         </div>
       </div>
 
-      {/* Right Column: Sticky Reservation Summary */}
+      {/* Right: Sticky Live Folio Estimate */}
       <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Reservation summary">
-        <div className="overflow-hidden rounded-sm border border-stoneborder bg-white shadow-card">
+        <div className="overflow-hidden border border-limestone bg-chalk shadow-card">
           <RoomImage
             src={selectedRoom.imageUrl}
             alt={selectedRoom.name}
             aspectClassName="aspect-[16/10]"
           />
 
-          <div className="p-6 sm:p-7">
+          <div className="p-6 sm:p-8">
             <p className="editorial-eyebrow">{selectedRoom.roomType}</p>
-            <h3 className="mt-1.5 font-serif text-2xl text-espresso">{selectedRoom.name}</h3>
-            <p className="mt-1 text-xs text-mutedstone tabular-nums">
+            <h3 className="mt-1.5 font-serif text-3xl leading-tight text-ocean">
+              {selectedRoom.name}
+            </h3>
+            <p className="mt-1 text-xs text-slateink tabular-nums">
               Accommodates up to {pluralize(selectedRoom.maxGuests, 'guest')}
             </p>
 
-            <div className="mt-6 space-y-3 border-t border-stoneborder pt-5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-mutedstone">Stay dates</span>
-                <span className="font-medium text-espresso tabular-nums">
-                  {nights > 0 ? formatDateRange(checkInDate, checkOutDate) : 'Select valid dates'}
+            <div className="mt-6 space-y-3 border-t border-limestone pt-5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slateink">Stay dates</span>
+                <span className="text-right font-medium text-ocean tabular-nums">
+                  {nights > 0 ? formatDateRange(checkInDate, checkOutDate) : 'Select dates'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-mutedstone">Guests</span>
-                <span className="font-medium text-espresso tabular-nums">
+                <span className="text-slateink">Guests</span>
+                <span className="font-medium text-ocean tabular-nums">
                   {pluralize(guests, 'guest')}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-mutedstone tabular-nums">
+                <span className="text-slateink tabular-nums">
                   {formatCurrencyExact(selectedRoom.pricePerNight)} &times;{' '}
-                  {pluralize(nights, 'night')}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={`nights-${nights}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16 }}
+                      className="inline-block"
+                    >
+                      {pluralize(nights, 'night')}
+                    </motion.span>
+                  </AnimatePresence>
                 </span>
-                <span className="font-medium text-espresso tabular-nums">
+                <span className="font-medium text-ocean tabular-nums">
                   {formatCurrencyExact(estimatedTotal)}
                 </span>
               </div>
             </div>
 
-            <div className="mt-5 flex items-baseline justify-between border-t border-stoneborder pt-5">
+            <div className="mt-5 flex items-baseline justify-between border-t border-limestone pt-5">
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-espresso">
+                <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
                   Estimated Total
                 </p>
-                <p className="mt-0.5 text-[11px] text-mutedstone">
-                  Taxes &amp; final rate verified server-side
+                <p className="mt-0.5 text-[11px] text-slateink">
+                  Final rate verified server-side
                 </p>
               </div>
-              <p className="font-serif text-3xl text-espresso tabular-nums">
-                {formatCurrencyExact(estimatedTotal)}
-              </p>
+              <div className="overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.p
+                    key={`total-${estimatedTotal}-${selectedRoom.id}`}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="font-serif text-4xl text-ocean tabular-nums"
+                  >
+                    {formatCurrencyExact(estimatedTotal)}
+                  </motion.p>
+                </AnimatePresence>
+              </div>
             </div>
 
-            <div className="mt-5 space-y-2 rounded-sm bg-alabaster px-4 py-3.5 text-xs text-mutedstone">
+            <div className="mt-6 space-y-2 border-t border-limestone pt-5 text-xs text-slateink">
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-confirmed-ink" />
-                Same-day checkout &amp; check-in supported.
+                Same-day check-out and check-in supported.
               </p>
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-confirmed-ink" />
-                Final total is strictly calculated by the server upon booking.
+                Database-level protection prevents overlapping stays.
               </p>
             </div>
           </div>
