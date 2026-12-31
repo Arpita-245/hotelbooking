@@ -50,38 +50,51 @@ export function Navbar() {
   const [porcelainReady, setPorcelainReady] = useState(!isHome);
 
   const shellRef = useRef<HTMLDivElement>(null);
+  const logoRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Flip dark ocean ink ONLY once the porcelain capsule fill is >= 85% opaque.
+  // Flip dark ink once the porcelain capsule crosses ~42% fill so text never washes out.
   const inverted = isHome && !porcelainReady && !drawerOpen;
 
   useEffect(() => {
     const shell = shellRef.current;
+    const logoEl = logoRef.current;
     const progress = progressRef.current;
     if (!shell) return;
 
     // Reset baseline when route changes
-    const alreadyScrolled = window.scrollY > 74;
+    const alreadyScrolled = window.scrollY >= 34;
     setIsScrolled(alreadyScrolled);
     setPorcelainReady(!isHome || alreadyScrolled);
 
-    const stReduced = ScrollTrigger.create({
-      start: 74,
-      end: 'max',
-      onEnter: () => {
-        setIsScrolled(true);
-        setPorcelainReady(true);
-      },
-      onLeaveBack: () => {
-        setIsScrolled(false);
-        setPorcelainReady(!isHome);
-      },
-    });
+    // Ensure logo color matches route baseline immediately on route switch
+    if (logoEl) {
+      gsap.set(logoEl, {
+        color: isHome && !alreadyScrolled ? '#FFFFFF' : '#1C1917',
+      });
+    }
 
+    let stReduced: ScrollTrigger | null = null;
     let ctx: gsap.Context | null = null;
-    if (!prefersReduced) {
+
+    if (prefersReduced) {
+      stReduced = ScrollTrigger.create({
+        start: 34,
+        end: 'max',
+        onEnter: () => {
+          setIsScrolled(true);
+          setPorcelainReady(true);
+          if (logoEl) gsap.set(logoEl, { color: '#1C1917' });
+        },
+        onLeaveBack: () => {
+          setIsScrolled(false);
+          setPorcelainReady(!isHome);
+          if (logoEl) gsap.set(logoEl, { color: isHome ? '#FFFFFF' : '#1C1917' });
+        },
+      });
+    } else {
       ctx = gsap.context(() => {
         if (progress) {
           gsap.fromTo(
@@ -101,17 +114,32 @@ export function Navbar() {
         }
 
         const mm = gsap.matchMedia();
-        // Rapid background fill (10 -> 85px) guarantees high contrast throughout morph
+        // Single ScrollTrigger drives floating capsule geometry + synchronized logo color transition
         mm.add('(min-width: 1024px)', () => {
-          gsap.fromTo(
+          const pillMaxW = `${Math.min(1120, window.innerWidth - 48)}px`;
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 'top top',
+              end: '+=68',
+              scrub: 0.2,
+              onUpdate: (self) => {
+                const ready = !isHome || self.progress >= 0.35;
+                setPorcelainReady(ready);
+                setIsScrolled(self.progress >= 0.35);
+              },
+            },
+          });
+
+          tl.fromTo(
             shell,
             {
-              marginTop: 0,
+              y: 0,
               maxWidth: '100%',
               borderRadius: 0,
               paddingLeft: 32,
               paddingRight: 32,
-              height: 82,
+              height: 84,
               backgroundColor: isHome
                 ? 'rgba(14, 36, 51, 0)'
                 : 'rgba(247, 246, 242, 0.96)',
@@ -121,35 +149,50 @@ export function Navbar() {
               boxShadow: '0 0 0 0 rgba(14, 36, 51, 0)',
             },
             {
-              marginTop: 14,
-              maxWidth: '1120px',
+              y: 14,
+              maxWidth: pillMaxW,
               borderRadius: 9999,
               paddingLeft: 26,
               paddingRight: 20,
-              height: 60,
+              height: 64,
               backgroundColor: 'rgba(247, 246, 242, 0.96)',
               borderColor: 'rgba(227, 223, 213, 1)',
               boxShadow: '0 14px 40px -18px rgba(14, 36, 51, 0.24)',
-              ease: 'power2.out',
-              scrollTrigger: {
-                start: 10,
-                end: 85,
-                scrub: 0.2,
-                onUpdate: (self) => {
-                  const ready = !isHome || self.progress >= 0.85;
-                  setPorcelainReady(ready);
-                  setIsScrolled(self.progress >= 0.7);
-                },
-              },
+              duration: 1,
+              ease: 'none',
             },
+            0,
           );
+
+          if (logoEl) {
+            tl.fromTo(
+              logoEl,
+              { color: isHome ? '#FFFFFF' : '#1C1917' },
+              { color: '#1C1917', duration: 0.55, ease: 'none' },
+              0,
+            );
+          }
         });
 
         mm.add('(max-width: 1023px)', () => {
-          gsap.fromTo(
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 'top top',
+              end: '+=64',
+              scrub: 0.2,
+              onUpdate: (self) => {
+                const ready = !isHome || self.progress >= 0.35;
+                setPorcelainReady(ready);
+                setIsScrolled(self.progress >= 0.35);
+              },
+            },
+          });
+
+          tl.fromTo(
             shell,
             {
-              marginTop: 0,
+              y: 0,
               maxWidth: '100%',
               borderRadius: 0,
               paddingLeft: 20,
@@ -164,37 +207,57 @@ export function Navbar() {
               boxShadow: '0 0 0 0 rgba(14, 36, 51, 0)',
             },
             {
-              marginTop: 10,
+              y: 10,
               maxWidth: '94%',
               borderRadius: 9999,
               paddingLeft: 18,
               paddingRight: 14,
-              height: 56,
+              height: 58,
               backgroundColor: 'rgba(247, 246, 242, 0.96)',
               borderColor: 'rgba(227, 223, 213, 1)',
               boxShadow: '0 12px 30px -18px rgba(14, 36, 51, 0.26)',
-              ease: 'power2.out',
-              scrollTrigger: {
-                start: 10,
-                end: 80,
-                scrub: 0.2,
-                onUpdate: (self) => {
-                  const ready = !isHome || self.progress >= 0.85;
-                  setPorcelainReady(ready);
-                  setIsScrolled(self.progress >= 0.7);
-                },
-              },
+              duration: 1,
+              ease: 'none',
             },
+            0,
           );
+
+          if (logoEl) {
+            tl.fromTo(
+              logoEl,
+              { color: isHome ? '#FFFFFF' : '#1C1917' },
+              { color: '#1C1917', duration: 0.55, ease: 'none' },
+              0,
+            );
+          }
         });
       }, shell);
     }
 
     return () => {
-      stReduced.kill();
+      stReduced?.kill();
       ctx?.revert();
     };
   }, [isHome, prefersReduced]);
+
+  // Smoothly transition logo color when mobile drawer toggles on top of dark hero
+  useEffect(() => {
+    const logoEl = logoRef.current;
+    if (!logoEl || !isHome) return;
+    if (drawerOpen) {
+      gsap.to(logoEl, {
+        color: '#1C1917',
+        duration: prefersReduced ? 0 : 0.28,
+        ease: 'power2.out',
+      });
+    } else if (!porcelainReady) {
+      gsap.to(logoEl, {
+        color: '#FFFFFF',
+        duration: prefersReduced ? 0 : 0.28,
+        ease: 'power2.out',
+      });
+    }
+  }, [drawerOpen, isHome, porcelainReady, prefersReduced]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -253,12 +316,16 @@ export function Navbar() {
     navigate('/');
   };
 
-  // Solid baseline Tailwind state prevents any unstyled flash before GSAP attaches
-  const baselineShellClasses = isScrolled
-    ? 'mt-2.5 lg:mt-3.5 h-[56px] lg:h-[60px] max-w-[94%] lg:max-w-[1120px] rounded-full border-limestone bg-porcelain/95 px-4 lg:px-6 shadow-capsule backdrop-blur-md'
+  // Only toggle geometry via Tailwind in reduced-motion mode so GSAP exclusively owns shell sizing/offset.
+  const baselineShellClasses = prefersReduced
+    ? isScrolled
+      ? 'translate-y-2.5 lg:translate-y-3.5 h-[58px] lg:h-[64px] max-w-[94%] lg:max-w-[1120px] rounded-full border-limestone bg-porcelain/95 px-4 lg:px-6 shadow-capsule'
+      : isHome
+        ? 'h-[70px] lg:h-[84px] max-w-full border-white/15 bg-transparent px-5 lg:px-8 xl:px-12'
+        : 'h-[70px] lg:h-[84px] max-w-full border-limestone bg-porcelain/95 px-5 lg:px-8 xl:px-12'
     : isHome
-      ? 'h-[70px] lg:h-[82px] max-w-full border-white/15 bg-transparent px-5 lg:px-8 xl:px-12'
-      : 'h-[70px] lg:h-[82px] max-w-full border-limestone bg-porcelain/95 px-5 lg:px-8 xl:px-12 backdrop-blur-md';
+      ? 'h-[70px] lg:h-[84px] max-w-full border-white/15 bg-transparent px-5 lg:px-8 xl:px-12'
+      : 'h-[70px] lg:h-[84px] max-w-full border-limestone bg-porcelain/95 px-5 lg:px-8 xl:px-12';
 
   return (
     <>
@@ -266,7 +333,7 @@ export function Navbar() {
         <div
           ref={shellRef}
           className={`pointer-events-auto relative mx-auto flex w-full items-center justify-between gap-3 overflow-hidden border transition-[backdrop-filter] duration-200 ${baselineShellClasses} ${
-            porcelainReady || !isHome ? 'backdrop-blur-md' : 'backdrop-blur-0'
+            porcelainReady || !isHome ? 'backdrop-blur-md' : 'backdrop-blur-none'
           }`}
         >
           {/* Logo Segment */}
@@ -279,8 +346,13 @@ export function Navbar() {
                   : 'border-limestone'
             }`}
           >
-            <Link to="/" aria-label="Aurelia Grand Hotel home" className="shrink-0 whitespace-nowrap">
-              <BrandLogo inverted={inverted} compact={isScrolled} />
+            <Link to="/" aria-label="Aurelia Grand Hotel home" className="inline-flex shrink-0 items-center bg-transparent">
+              <BrandLogo
+                ref={logoRef}
+                tone={inverted ? 'white' : 'charcoal'}
+                compact={isScrolled}
+                animateEntrance
+              />
             </Link>
           </div>
 
@@ -456,9 +528,9 @@ export function Navbar() {
           <div
             ref={progressRef}
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] origin-left ${
-              inverted ? 'bg-porcelain/65' : 'bg-terracotta'
-            }`}
+            className={`pointer-events-none absolute bottom-0 h-[1.5px] origin-left ${
+              isScrolled ? 'left-6 right-6' : 'inset-x-0'
+            } ${inverted ? 'bg-porcelain/65' : 'bg-terracotta'}`}
             style={{ transform: 'scaleX(0)' }}
           />
         </div>
@@ -492,7 +564,11 @@ export function Navbar() {
               className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col border-l border-limestone bg-porcelain p-6 shadow-floating"
             >
               <div className="flex items-center justify-between border-b border-limestone pb-5">
-                <BrandLogo compact />
+                <BrandLogo
+                  variant="monogram"
+                  tone="charcoal"
+                  sizeClassName="h-[34px]"
+                />
                 <button
                   ref={drawerCloseBtnRef}
                   type="button"
