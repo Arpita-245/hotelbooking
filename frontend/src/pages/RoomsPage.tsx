@@ -5,6 +5,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { RoomCard } from '../components/RoomCard';
 import { RoomFilters, type FilterValues } from '../components/RoomFilters';
+import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
 import { formatDateRange, isValidISODate } from '../lib/dates';
 import { pluralize, ROOM_TYPES } from '../lib/format';
@@ -128,6 +129,10 @@ export function RoomsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  useRealtimeEvents({
+    onEvent: () => setReloadKey((k) => k + 1),
+  });
 
   const updateFilters = useCallback(
     (patch: Partial<FilterValues>) => {
