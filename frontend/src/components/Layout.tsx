@@ -2,10 +2,12 @@ import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
+import { useSmoothScroll } from './SmoothScroll';
 
 export function Layout() {
   const location = useLocation();
   const outlet = useOutlet();
+  const { notifyRouteExitComplete } = useSmoothScroll();
   const isHome = location.pathname === '/';
 
   return (
@@ -23,13 +25,18 @@ export function Layout() {
         id="main-content"
         className={`flex-1 ${isHome ? '' : 'pt-[82px] print:pt-0'}`}
       >
-        <AnimatePresence mode="wait" initial={false}>
+        {/* Opacity-only transition: never introduce a CSS transform ancestor above GSAP pin:true */}
+        <AnimatePresence
+          mode="wait"
+          initial={false}
+          onExitComplete={notifyRouteExitComplete}
+        >
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             {outlet}
           </motion.div>
