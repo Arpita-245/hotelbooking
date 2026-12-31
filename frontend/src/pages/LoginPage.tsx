@@ -146,7 +146,7 @@ export function LoginPage() {
                     <motion.span
                       layoutId="auth-mode"
                       transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                      className="absolute inset-x-0 -bottom-px right-7 h-[2px] bg-terracotta"
+                      className="absolute left-0 right-7 -bottom-px h-[2px] bg-terracotta"
                     />
                   )}
                 </button>
