@@ -12,7 +12,15 @@ type AuthMode = 'login' | 'register';
 
 function safeNextPath(raw: string | null): string | null {
   if (!raw) return null;
-  if (raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\')) return raw;
+  if (
+    raw.startsWith('/') &&
+    !raw.startsWith('//') &&
+    !raw.includes('\\') &&
+    !/[\u0000-\u001F\u007F]/.test(raw) &&
+    !raw.toLowerCase().startsWith('/login')
+  ) {
+    return raw;
+  }
   return null;
 }
 
@@ -74,9 +82,10 @@ export function LoginPage() {
       if (signedInUser.role === 'admin') {
         navigate(nextPath ?? '/admin', { replace: true });
       } else {
-        navigate(nextPath && !nextPath.startsWith('/admin') ? nextPath : '/bookings', {
-          replace: true,
-        });
+        navigate(
+          nextPath && !nextPath.toLowerCase().startsWith('/admin') ? nextPath : '/bookings',
+          { replace: true },
+        );
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -168,7 +177,7 @@ export function LoginPage() {
             <p className="mt-2.5 text-sm text-slateink">
               {mode === 'login'
                 ? 'Access personal stay records or authorized staff operations.'
-                : 'Register with your email to link upcoming and past reservations automatically.'}
+                : 'Create an account so reservations booked while signed in appear in My Stays.'}
             </p>
           </header>
 
