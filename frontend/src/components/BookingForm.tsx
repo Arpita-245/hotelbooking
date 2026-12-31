@@ -294,12 +294,14 @@ export function BookingForm({
               </label>
               <select
                 id="booking-room"
+                required
                 value={roomId}
                 onChange={(e) => {
                   setRoomId(Number(e.target.value));
                   setFormError(null);
                 }}
                 aria-invalid={Boolean(getFieldError('roomId'))}
+                aria-describedby={getFieldError('roomId') ? 'booking-room-error' : undefined}
                 className="editorial-input-underline text-base"
               >
                 {rooms.map((r) => (
@@ -310,7 +312,9 @@ export function BookingForm({
                 ))}
               </select>
               {getFieldError('roomId') && (
-                <p className="mt-1.5 text-xs text-cancelled-ink">{getFieldError('roomId')}</p>
+                <p id="booking-room-error" className="mt-1.5 text-xs text-cancelled-ink">
+                  {getFieldError('roomId')}
+                </p>
               )}
             </div>
 
@@ -326,14 +330,18 @@ export function BookingForm({
                 <input
                   id="booking-check-in"
                   type="date"
+                  required
                   min={today}
                   value={checkInDate}
                   onChange={(e) => handleCheckInChange(e.target.value)}
                   aria-invalid={Boolean(getFieldError('checkInDate'))}
+                  aria-describedby={
+                    getFieldError('checkInDate') ? 'booking-check-in-error' : undefined
+                  }
                   className="editorial-input-underline tabular-nums"
                 />
                 {getFieldError('checkInDate') && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">
+                  <p id="booking-check-in-error" className="mt-1.5 text-xs text-cancelled-ink">
                     {getFieldError('checkInDate')}
                   </p>
                 )}
@@ -350,6 +358,7 @@ export function BookingForm({
                 <input
                   id="booking-check-out"
                   type="date"
+                  required
                   min={checkInDate ? addDaysISO(checkInDate, 1) : addDaysISO(today, 1)}
                   value={checkOutDate}
                   onChange={(e) => {
@@ -362,10 +371,13 @@ export function BookingForm({
                     });
                   }}
                   aria-invalid={Boolean(getFieldError('checkOutDate'))}
+                  aria-describedby={
+                    getFieldError('checkOutDate') ? 'booking-check-out-error' : undefined
+                  }
                   className="editorial-input-underline tabular-nums"
                 />
                 {getFieldError('checkOutDate') && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">
+                  <p id="booking-check-out-error" className="mt-1.5 text-xs text-cancelled-ink">
                     {getFieldError('checkOutDate')}
                   </p>
                 )}
@@ -381,6 +393,7 @@ export function BookingForm({
                 </label>
                 <select
                   id="booking-guests"
+                  required
                   value={guests}
                   onChange={(e) => {
                     setGuests(Number(e.target.value));
@@ -391,6 +404,7 @@ export function BookingForm({
                     });
                   }}
                   aria-invalid={Boolean(getFieldError('guests'))}
+                  aria-describedby={getFieldError('guests') ? 'booking-guests-error' : undefined}
                   className="editorial-input-underline tabular-nums"
                 >
                   {Array.from({ length: selectedRoom.maxGuests }, (_, idx) => idx + 1).map((n) => (
@@ -400,7 +414,9 @@ export function BookingForm({
                   ))}
                 </select>
                 {getFieldError('guests') && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">{getFieldError('guests')}</p>
+                  <p id="booking-guests-error" className="mt-1.5 text-xs text-cancelled-ink">
+                    {getFieldError('guests')}
+                  </p>
                 )}
               </div>
             </div>
@@ -466,10 +482,13 @@ export function BookingForm({
                   }}
                   placeholder="Elena Vance"
                   aria-invalid={Boolean(getFieldError('customerName'))}
+                  aria-describedby={
+                    getFieldError('customerName') ? 'booking-name-error' : undefined
+                  }
                   className="editorial-input-underline"
                 />
                 {getFieldError('customerName') && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">
+                  <p id="booking-name-error" className="mt-1.5 text-xs text-cancelled-ink">
                     {getFieldError('customerName')}
                   </p>
                 )}
@@ -495,10 +514,13 @@ export function BookingForm({
                   }}
                   placeholder="you@example.com"
                   aria-invalid={Boolean(getFieldError('customerEmail'))}
+                  aria-describedby={
+                    getFieldError('customerEmail') ? 'booking-email-error' : undefined
+                  }
                   className="editorial-input-underline"
                 />
                 {getFieldError('customerEmail') && (
-                  <p className="mt-1.5 text-xs text-cancelled-ink">
+                  <p id="booking-email-error" className="mt-1.5 text-xs text-cancelled-ink">
                     {getFieldError('customerEmail')}
                   </p>
                 )}
@@ -509,7 +531,7 @@ export function BookingForm({
               <div className="flex items-center justify-between">
                 <label htmlFor="booking-requests" className="editorial-label mb-0">
                   Special Requests{' '}
-                  <span className="font-normal normal-case tracking-normal text-slateink/80">
+                  <span className="font-normal normal-case tracking-normal text-slateink">
                     (Optional)
                   </span>
                 </label>
@@ -525,10 +547,13 @@ export function BookingForm({
                 onChange={(e) => setSpecialRequests(e.target.value)}
                 placeholder="Late arrival time, feather-free bedding, quiet courtyard level..."
                 aria-invalid={Boolean(getFieldError('specialRequests'))}
+                aria-describedby={
+                  getFieldError('specialRequests') ? 'booking-requests-error' : undefined
+                }
                 className="editorial-input-underline mt-1.5 resize-y"
               />
               {getFieldError('specialRequests') && (
-                <p className="mt-1.5 text-xs text-cancelled-ink">
+                <p id="booking-requests-error" className="mt-1.5 text-xs text-cancelled-ink">
                   {getFieldError('specialRequests')}
                 </p>
               )}
