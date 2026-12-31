@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BedDouble } from 'lucide-react';
 import { getPictureSources } from '../lib/media';
 
@@ -12,9 +12,9 @@ interface RoomImageProps {
 }
 
 /**
- * Renders local assets with automatic WebP <picture> negotiation,
- * warm limestone shimmer while loading, explicit aspect ratio for zero CLS,
- * and a refined coastal fallback frame if photography is unavailable.
+ * Renders local assets with manifest-backed WebP <picture> negotiation,
+ * automatic PNG fallback if WebP is unavailable, warm limestone shimmer,
+ * explicit aspect ratio for zero CLS, and React 18 warning-free fetchpriority.
  */
 export function RoomImage({
   src,
@@ -25,17 +25,37 @@ export function RoomImage({
   highPriority = false,
 }: RoomImageProps) {
   const [loaded, setLoaded] = useState(false);
+  const [disableWebp, setDisableWebp] = useState(false);
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     setLoaded(false);
+    setDisableWebp(false);
     setFailed(false);
   }, [src]);
 
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img) return;
+    if (highPriority) {
+      img.setAttribute('fetchpriority', 'high');
+    } else {
+      img.removeAttribute('fetchpriority');
+    }
+  }, [highPriority, disableWebp, src]);
+
   const { webpSrc, fallbackSrc } = getPictureSources(src);
-  const priorityProps = highPriority
-    ? ({ fetchpriority: 'high' } as Record<string, string>)
-    : {};
+  const useWebp = Boolean(webpSrc) && !disableWebp;
+
+  const handleError = () => {
+    if (useWebp) {
+      setLoaded(false);
+      setDisableWebp(true);
+    } else {
+      setFailed(true);
+    }
+  };
 
   return (
     <div className={`relative overflow-hidden bg-sand/70 ${aspectClassName}`}>
@@ -64,15 +84,15 @@ export function RoomImage({
         </div>
       ) : (
         <picture className="block h-full w-full">
-          {webpSrc && <source srcSet={webpSrc} type="image/webp" />}
+          {useWebp && webpSrc && <source srcSet={webpSrc} type="image/webp" />}
           <img
+            ref={imgRef}
             src={fallbackSrc}
             alt={alt}
             loading={eager || highPriority ? 'eager' : 'lazy'}
             decoding={eager || highPriority ? 'sync' : 'async'}
             onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-            {...priorityProps}
+            onError={handleError}
             className={`h-full w-full object-cover transition-opacity duration-500 ${
               loaded ? 'opacity-100' : 'opacity-0'
             } ${className}`}
