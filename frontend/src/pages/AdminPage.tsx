@@ -61,6 +61,10 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('bookings');
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [togglingRoomId, setTogglingRoomId] = useState<number | null>(null);
+  const sseTimerRef = useRef<number | null>(null);
 
   // Bookings state (server-side search, filter, sort, pagination)
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -90,8 +94,11 @@ export function AdminPage() {
   const [customersPage, setCustomersPage] = useState(1);
   const [customersTotalPages, setCustomersTotalPages] = useState(1);
   const [customersSearch, setCustomersSearch] = useState('');
+  const [debouncedCustomersSearch, setDebouncedCustomersSearch] = useState('');
   const [customersLoading, setCustomersLoading] = useState(false);
   const [customersError, setCustomersError] = useState<string | null>(null);
+  const customersReqRef = useRef(0);
+  const customersAbortRef = useRef<AbortController | null>(null);
 
   // Audit logs state
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
@@ -100,8 +107,11 @@ export function AdminPage() {
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [auditEntityFilter, setAuditEntityFilter] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
+  const [debouncedAuditSearch, setDebouncedAuditSearch] = useState('');
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const auditReqRef = useRef(0);
+  const auditAbortRef = useRef<AbortController | null>(null);
 
   // Feedback & modals
   const [actionError, setActionError] = useState<string | null>(null);
@@ -132,9 +142,28 @@ export function AdminPage() {
   }, [searchTerm]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedCustomersSearch(customersSearch);
+      setCustomersPage(1);
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [customersSearch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedAuditSearch(auditSearch);
+      setAuditPage(1);
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [auditSearch]);
+
+  useEffect(() => {
     return () => {
       if (successTimerRef.current !== null) {
         window.clearTimeout(successTimerRef.current);
+      }
+      if (sseTimerRef.current !== null) {
+        window.clearTimeout(sseTimerRef.current);
       }
     };
   }, []);
@@ -155,19 +184,24 @@ export function AdminPage() {
     try {
       const res = await api.getAdminStats();
       setStats(res.data);
-    } catch {
-      // Non-fatal; primary tabs surface errors explicitly
+      setStatsError(null);
+    } catch (err) {
+      setStatsError(
+        err instanceof ApiClientError ? err.message : 'Unable to refresh property metrics.',
+      );
     }
   }, [isAdmin]);
 
-  const loadBookings = useCallback(async () => {
+  const loadBookings = useCallback(async (silent = false) => {
     if (!isAdmin) return;
     bookingsAbortRef.current?.abort();
     const controller = new AbortController();
     bookingsAbortRef.current = controller;
     const reqId = ++bookingsReqRef.current;
 
-    setBookingsLoading(true);
+    if (!silent) {
+      setBookingsLoading(true);
+    }
     setBookingsError(null);
     try {
       const res = await api.getAllBookings(
@@ -182,9 +216,14 @@ export function AdminPage() {
         controller.signal,
       );
       if (reqId === bookingsReqRef.current) {
+        const nextTotalPages = res.meta?.totalPages ?? 1;
+        if (bookingsPage > nextTotalPages) {
+          setBookingsPage(nextTotalPages);
+          return;
+        }
         setBookings(res.data);
         setBookingsTotal(res.meta?.total ?? res.data.length);
-        setBookingsTotalPages(res.meta?.totalPages ?? 1);
+        setBookingsTotalPages(nextTotalPages);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -194,20 +233,22 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === bookingsReqRef.current) {
+      if (reqId === bookingsReqRef.current && !silent) {
         setBookingsLoading(false);
       }
     }
   }, [isAdmin, debouncedSearch, statusFilter, sortBy, sortDir, bookingsPage]);
 
-  const loadRooms = useCallback(async () => {
+  const loadRooms = useCallback(async (silent = false) => {
     if (!isAdmin) return;
     roomsAbortRef.current?.abort();
     const controller = new AbortController();
     roomsAbortRef.current = controller;
     const reqId = ++roomsReqRef.current;
 
-    setRoomsLoading(true);
+    if (!silent) {
+      setRoomsLoading(true);
+    }
     setRoomsError(null);
     try {
       const res = await api.getRooms({ includeUnavailable: true }, controller.signal);
@@ -222,56 +263,100 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === roomsReqRef.current) {
+      if (reqId === roomsReqRef.current && !silent) {
         setRoomsLoading(false);
       }
     }
   }, [isAdmin]);
 
-  const loadCustomers = useCallback(async () => {
+  const loadCustomers = useCallback(async (silent = false) => {
     if (!isAdmin) return;
-    setCustomersLoading(true);
+    customersAbortRef.current?.abort();
+    const controller = new AbortController();
+    customersAbortRef.current = controller;
+    const reqId = ++customersReqRef.current;
+
+    if (!silent) {
+      setCustomersLoading(true);
+    }
     setCustomersError(null);
     try {
-      const res = await api.getCustomers({
-        search: customersSearch || undefined,
-        page: customersPage,
-        limit: 15,
-      });
-      setCustomers(res.data);
-      setCustomersTotal(res.meta?.total ?? res.data.length);
-      setCustomersTotalPages(res.meta?.totalPages ?? 1);
-    } catch (err) {
-      setCustomersError(
-        err instanceof ApiClientError ? err.message : 'Unable to load customers.',
+      const res = await api.getCustomers(
+        {
+          search: debouncedCustomersSearch || undefined,
+          page: customersPage,
+          limit: 15,
+        },
+        controller.signal,
       );
+      if (reqId === customersReqRef.current) {
+        const nextTotalPages = res.meta?.totalPages ?? 1;
+        if (customersPage > nextTotalPages) {
+          setCustomersPage(nextTotalPages);
+          return;
+        }
+        setCustomers(res.data);
+        setCustomersTotal(res.meta?.total ?? res.data.length);
+        setCustomersTotalPages(nextTotalPages);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId === customersReqRef.current) {
+        setCustomersError(
+          err instanceof ApiClientError ? err.message : 'Unable to load customers.',
+        );
+      }
     } finally {
-      setCustomersLoading(false);
+      if (reqId === customersReqRef.current && !silent) {
+        setCustomersLoading(false);
+      }
     }
-  }, [isAdmin, customersSearch, customersPage]);
+  }, [isAdmin, debouncedCustomersSearch, customersPage]);
 
-  const loadAuditLogs = useCallback(async () => {
+  const loadAuditLogs = useCallback(async (silent = false) => {
     if (!isAdmin) return;
-    setAuditLoading(true);
+    auditAbortRef.current?.abort();
+    const controller = new AbortController();
+    auditAbortRef.current = controller;
+    const reqId = ++auditReqRef.current;
+
+    if (!silent) {
+      setAuditLoading(true);
+    }
     setAuditError(null);
     try {
-      const res = await api.getAuditLogs({
-        entityType: auditEntityFilter || undefined,
-        search: auditSearch || undefined,
-        page: auditPage,
-        limit: 20,
-      });
-      setAuditLogs(res.data);
-      setAuditTotal(res.meta?.total ?? res.data.length);
-      setAuditTotalPages(res.meta?.totalPages ?? 1);
-    } catch (err) {
-      setAuditError(
-        err instanceof ApiClientError ? err.message : 'Unable to load audit logs.',
+      const res = await api.getAuditLogs(
+        {
+          entityType: auditEntityFilter || undefined,
+          search: debouncedAuditSearch || undefined,
+          page: auditPage,
+          limit: 20,
+        },
+        controller.signal,
       );
+      if (reqId === auditReqRef.current) {
+        const nextTotalPages = res.meta?.totalPages ?? 1;
+        if (auditPage > nextTotalPages) {
+          setAuditPage(nextTotalPages);
+          return;
+        }
+        setAuditLogs(res.data);
+        setAuditTotal(res.meta?.total ?? res.data.length);
+        setAuditTotalPages(nextTotalPages);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId === auditReqRef.current) {
+        setAuditError(
+          err instanceof ApiClientError ? err.message : 'Unable to load audit logs.',
+        );
+      }
     } finally {
-      setAuditLoading(false);
+      if (reqId === auditReqRef.current && !silent) {
+        setAuditLoading(false);
+      }
     }
-  }, [isAdmin, auditEntityFilter, auditSearch, auditPage]);
+  }, [isAdmin, auditEntityFilter, debouncedAuditSearch, auditPage]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -296,29 +381,45 @@ export function AdminPage() {
     if (isAdmin && activeTab === 'customers') {
       void loadCustomers();
     }
+    return () => {
+      customersAbortRef.current?.abort();
+    };
   }, [isAdmin, activeTab, loadCustomers]);
 
   useEffect(() => {
     if (isAdmin && activeTab === 'audit') {
       void loadAuditLogs();
     }
+    return () => {
+      auditAbortRef.current?.abort();
+    };
   }, [isAdmin, activeTab, loadAuditLogs]);
 
-  // Real-time SSE sync for admin operations
+  // Real-time SSE sync for admin operations (coalesced silent background refreshes)
   useRealtimeEvents({
     enabled: isAdmin,
     adminStream: true,
     onEvent: (eventType) => {
-      if (eventType === 'stats.changed' || eventType === 'bookings.changed') {
-        void loadStats();
-        void loadBookings();
-        if (activeTab === 'customers') void loadCustomers();
-      } else if (eventType === 'rooms.changed') {
-        void loadStats();
-        void loadRooms();
-      } else if (eventType === 'audit.changed' && activeTab === 'audit') {
-        void loadAuditLogs();
+      if (sseTimerRef.current !== null) {
+        window.clearTimeout(sseTimerRef.current);
       }
+      sseTimerRef.current = window.setTimeout(() => {
+        sseTimerRef.current = null;
+        if (eventType === 'rooms.changed') {
+          void loadStats();
+          void loadRooms(true);
+          return;
+        }
+        if (eventType === 'audit.changed' && activeTab === 'audit') {
+          void loadAuditLogs(true);
+          return;
+        }
+        void loadStats();
+        void loadBookings(true);
+        if (activeTab === 'customers') void loadCustomers(true);
+        if (activeTab === 'rooms' && eventType === 'reconnected') void loadRooms(true);
+        if (activeTab === 'audit' && eventType === 'reconnected') void loadAuditLogs(true);
+      }, 120);
     },
   });
 
@@ -404,6 +505,7 @@ export function AdminPage() {
   };
 
   const handleToggleAvailability = async (room: Room) => {
+    setTogglingRoomId(room.id);
     setActionError(null);
     try {
       const res = await api.updateRoom(room.id, { isAvailable: !room.isAvailable });
@@ -416,6 +518,8 @@ export function AdminPage() {
       setActionError(
         err instanceof ApiClientError ? err.message : 'Unable to update room status.',
       );
+    } finally {
+      setTogglingRoomId(null);
     }
   };
 
@@ -499,10 +603,33 @@ export function AdminPage() {
     );
   }
 
-  const exportUrl = api.getBookingsExportUrl({
-    search: debouncedSearch || undefined,
-    status: statusFilter || undefined,
-  });
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    setActionError(null);
+    try {
+      const { blob, filename, truncated } = await api.downloadBookingsCsv({
+        search: debouncedSearch || undefined,
+        status: statusFilter || undefined,
+        sortBy,
+        sortDir,
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      if (truncated) {
+        flashSuccess('CSV exported (first 5,000 matching rows). Narrow filters to export more.');
+      }
+    } catch (err) {
+      setActionError(err instanceof ApiClientError ? err.message : 'Unable to export CSV.');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
   return (
     <div className="subpage-shell">
@@ -553,6 +680,9 @@ export function AdminPage() {
           </div>
         )}
         {actionError && <ErrorBanner title="Action could not be completed" message={actionError} />}
+        {statsError && (
+          <ErrorBanner title="Metrics unavailable" message={statsError} onRetry={() => void loadStats()} />
+        )}
 
         {/* Live PostgreSQL KPI Strip */}
         <section
@@ -640,7 +770,7 @@ export function AdminPage() {
               { id: 'bookings', label: `Bookings (${stats?.totalBookings ?? bookingsTotal})`, icon: CalendarCheck2 },
               { id: 'rooms', label: `Rooms (${rooms.length})`, icon: BedDouble },
               { id: 'customers', label: `Customers (${stats?.totalCustomers ?? customersTotal})`, icon: Users },
-              { id: 'audit', label: `Audit Logs (${auditTotal || 'Live'})`, icon: History },
+              { id: 'audit', label: `Audit Logs (${auditTotal > 0 ? auditTotal : auditLogs.length > 0 ? auditLogs.length : '0'})`, icon: History },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -737,7 +867,11 @@ export function AdminPage() {
                     </select>
                     <button
                       type="button"
-                      onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                      aria-label={`Sort direction ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
+                      onClick={() => {
+                        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                        setBookingsPage(1);
+                      }}
                       className="btn-sm border border-bronze/70 bg-porcelain text-ocean hover:border-ocean"
                     >
                       {sortDir.toUpperCase()}
@@ -746,10 +880,15 @@ export function AdminPage() {
                 </div>
               </div>
 
-              <a href={exportUrl} className="btn-secondary shrink-0 px-4 py-2.5">
+              <button
+                type="button"
+                disabled={exportingCsv}
+                onClick={() => void handleExportCsv()}
+                className="btn-secondary shrink-0 px-4 py-2.5 disabled:opacity-60"
+              >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export CSV
-              </a>
+                {exportingCsv ? 'Exporting...' : 'Export CSV'}
+              </button>
             </div>
 
             {bookingsLoading ? (
@@ -939,12 +1078,17 @@ export function AdminPage() {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
+                          disabled={togglingRoomId === room.id}
                           onClick={() => void handleToggleAvailability(room)}
                           aria-label={`${room.isAvailable ? 'Pause' : 'Enable'} ${room.name}`}
-                          className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean"
+                          className="btn-sm border border-bronze/60 bg-porcelain text-ocean hover:border-ocean disabled:opacity-50"
                         >
                           <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                          {room.isAvailable ? 'Pause' : 'Enable'}
+                          {togglingRoomId === room.id
+                            ? 'Saving...'
+                            : room.isAvailable
+                              ? 'Pause'
+                              : 'Enable'}
                         </button>
                         <button
                           type="button"
