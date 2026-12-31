@@ -1,8 +1,11 @@
+import { createHash, randomBytes } from 'node:crypto';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { env } from '../config/env';
 import type { AuthUser, BookingTokenPayload, UserRole } from '../types/api';
 
-const TOKEN_TTL = '7d';
+const ACCESS_TOKEN_TTL = '15m';
+const BOOKING_TOKEN_TTL = '7d';
+export const REFRESH_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface SessionClaims extends JwtPayload {
   typ: 'session';
@@ -10,6 +13,7 @@ interface SessionClaims extends JwtPayload {
   email: string;
   fullName: string;
   role: UserRole;
+  sid?: string;
 }
 
 interface BookingClaims extends JwtPayload {
@@ -18,18 +22,27 @@ interface BookingClaims extends JwtPayload {
   referenceCode: string;
 }
 
-export function signSessionToken(user: AuthUser): string {
+export function generateRefreshToken(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export function signSessionToken(user: AuthUser, sessionId?: string): string {
   return jwt.sign(
     {
       typ: 'session',
       email: user.email,
       fullName: user.fullName,
       role: user.role,
+      ...(sessionId ? { sid: sessionId } : {}),
     },
     env.JWT_SECRET,
     {
       algorithm: 'HS256',
-      expiresIn: TOKEN_TTL,
+      expiresIn: ACCESS_TOKEN_TTL,
       subject: String(user.id),
     },
   );
@@ -64,7 +77,9 @@ export function verifySessionToken(token: string): AuthUser | null {
       id,
       email: decoded.email,
       fullName: decoded.fullName,
+      phone: null,
       role: decoded.role,
+      ...(typeof decoded.sid === 'string' ? { sessionId: decoded.sid } : {}),
     };
   } catch {
     return null;
@@ -81,7 +96,7 @@ export function signBookingToken(bookingId: number, referenceCode: string): stri
     env.JWT_SECRET,
     {
       algorithm: 'HS256',
-      expiresIn: TOKEN_TTL,
+      expiresIn: BOOKING_TOKEN_TTL,
     },
   );
 }
