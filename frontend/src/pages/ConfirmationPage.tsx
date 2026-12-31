@@ -79,6 +79,11 @@ export function ConfirmationPage() {
       setCancelError(null);
       setLookupError(null);
       setLookupEmail('');
+    } else if (!user && !getBookingToken(normalizedRef)) {
+      // Session expired or logged out mid-session; hide protected folio immediately.
+      setBooking(null);
+      setNeedsLookup(true);
+      return;
     } else {
       // Already initialized this referenceCode (e.g. after cancel or lookup)
       return;
@@ -258,6 +263,29 @@ export function ConfirmationPage() {
         <ErrorBanner
           title="Reservation unavailable"
           message={error ?? 'We could not locate a reservation with that reference code.'}
+          onRetry={() => {
+            initializedRef.current = '';
+            setError(null);
+            setLoading(true);
+            api
+              .getBooking(normalizedRef, getBookingToken(normalizedRef))
+              .then((res) => {
+                initializedRef.current = normalizedRef;
+                setBooking(res.data);
+              })
+              .catch((err) => {
+                if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+                  setNeedsLookup(true);
+                } else {
+                  setError(
+                    err instanceof ApiClientError
+                      ? err.message
+                      : 'Unable to retrieve this reservation right now.',
+                  );
+                }
+              })
+              .finally(() => setLoading(false));
+          }}
         />
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/bookings" className="btn-primary">
