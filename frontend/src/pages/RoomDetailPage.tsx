@@ -31,19 +31,23 @@ export function RoomDetailPage() {
   const initialGuests = Number(searchParams.get('guests') ?? '') || 1;
 
   const today = todayISO();
-  const [checkIn, setCheckIn] = useState(
-    isValidISODate(initialCheckIn) && initialCheckIn >= today ? initialCheckIn : '',
-  );
+  const safeInitialCheckIn =
+    isValidISODate(initialCheckIn) && initialCheckIn >= today ? initialCheckIn : '';
+  const [checkIn, setCheckIn] = useState(safeInitialCheckIn);
   const [checkOut, setCheckOut] = useState(
-    isValidISODate(initialCheckOut) && initialCheckOut > (initialCheckIn || today)
+    safeInitialCheckIn && isValidISODate(initialCheckOut) && initialCheckOut > safeInitialCheckIn
       ? initialCheckOut
       : '',
   );
   const [guests, setGuests] = useState(initialGuests);
   const [reloadKey, setReloadKey] = useState(0);
+  const silentReloadRef = useRef(false);
 
   useRealtimeEvents({
-    onEvent: () => setReloadKey((k) => k + 1),
+    onEvent: () => {
+      silentReloadRef.current = true;
+      setReloadKey((k) => k + 1);
+    },
   });
 
   useEffect(() => {
@@ -53,8 +57,12 @@ export function RoomDetailPage() {
       return;
     }
 
+    const silent = silentReloadRef.current;
+    silentReloadRef.current = false;
     const controller = new AbortController();
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
 
     api
@@ -72,7 +80,7 @@ export function RoomDetailPage() {
         );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && !silent) setLoading(false);
       });
 
     return () => controller.abort();
@@ -116,6 +124,7 @@ export function RoomDetailPage() {
           <ErrorBanner
             title="Residence not found"
             message={error ?? 'This accommodation could not be located.'}
+            onRetry={() => setReloadKey((k) => k + 1)}
           />
         </div>
       </div>
