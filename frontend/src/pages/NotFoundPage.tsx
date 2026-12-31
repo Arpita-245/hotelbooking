@@ -6,7 +6,7 @@ export function NotFoundPage() {
     <div className="editorial-container flex min-h-[38vh] flex-col items-center justify-center py-12 text-center lg:py-16">
       <BrandLogo
         variant="monogram"
-        tone="charcoal"
+        tone="dark"
         animateEntrance
         sizeClassName="h-[46px]"
         className="mb-6"
