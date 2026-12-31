@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, KeyRound, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { ArrowRight, KeyRound, Pencil, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { BookingReceipt } from '../components/BookingReceipt';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { TableSkeleton } from '../components/LoadingSkeleton';
+import { ModifyBookingModal } from '../components/ModifyBookingModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
 import { getBookingToken, saveBookingToken } from '../lib/bookingTokens';
 import { formatDateRange } from '../lib/dates';
@@ -29,6 +31,7 @@ export function BookingsPage() {
   const myAbortRef = useRef<AbortController | null>(null);
   const myReqRef = useRef(0);
 
+  const [modifyTarget, setModifyTarget] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -80,6 +83,11 @@ export function BookingsPage() {
       myAbortRef.current?.abort();
     };
   }, [authLoading, user, loadMyBookings]);
+
+  useRealtimeEvents({
+    enabled: Boolean(user),
+    onEvent: () => loadMyBookings(),
+  });
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault();
@@ -241,6 +249,7 @@ export function BookingsPage() {
             <BookingReceipt
               booking={foundBooking}
               cancelling={cancelling}
+              onRequestModify={() => setModifyTarget(foundBooking)}
               onRequestCancel={() => setCancelTarget(foundBooking)}
             />
           </section>
@@ -334,10 +343,22 @@ export function BookingsPage() {
                       {booking.status === 'confirmed' && (
                         <button
                           type="button"
+                          onClick={() => setModifyTarget(booking)}
+                          aria-label={`Modify ${booking.referenceCode}`}
+                          className="btn-sm border border-bronze/70 bg-chalk text-ocean hover:border-ocean hover:bg-sand/60"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Modify
+                        </button>
+                      )}
+                      {booking.status === 'confirmed' && (
+                        <button
+                          type="button"
                           onClick={() => setCancelTarget(booking)}
+                          aria-label={`Cancel ${booking.referenceCode}`}
                           className="btn-sm border border-cancelled-ink/35 bg-chalk text-cancelled-ink hover:bg-cancelled-bg"
                         >
-                          <XCircle className="h-3.5 w-3.5" />
+                          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                           Cancel
                         </button>
                       )}
@@ -374,6 +395,20 @@ export function BookingsPage() {
             </Link>
           </div>
         </section>
+
+        <ModifyBookingModal
+          booking={modifyTarget}
+          bookingToken={modifyTarget ? getBookingToken(modifyTarget.referenceCode) : null}
+          onUpdated={(updated) => {
+            if (foundBooking && foundBooking.referenceCode === updated.referenceCode) {
+              setFoundBooking(updated);
+            }
+            setMyBookings((prev) =>
+              prev.map((item) => (item.id === updated.id ? updated : item)),
+            );
+          }}
+          onClose={() => setModifyTarget(null)}
+        />
 
         <ConfirmModal
           open={Boolean(cancelTarget)}
