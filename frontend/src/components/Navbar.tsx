@@ -42,6 +42,8 @@ export function Navbar() {
     typeof window !== 'undefined' ? window.scrollY >= 32 : false,
   );
   const isScrolledRef = useRef(isScrolled);
+  const drawerOpenRef = useRef(drawerOpen);
+  const restoreFocusRef = useRef(true);
 
   const headerBgRef = useRef<HTMLDivElement>(null);
   const heroHairlineRef = useRef<HTMLDivElement>(null);
@@ -165,20 +167,12 @@ export function Navbar() {
           end: 'max',
           onEnter: () => {
             setScrolledGuarded(true);
-            if (!drawerOpen) tl.play();
+            if (!drawerOpenRef.current) tl.play();
           },
           onLeaveBack: () => {
             setScrolledGuarded(false);
-            if (!drawerOpen) tl.reverse();
+            if (!drawerOpenRef.current) tl.reverse();
           },
-        });
-      } else {
-        // Track scrolled boolean on sub-pages too if needed, while keeping bar solid
-        ScrollTrigger.create({
-          start: 32,
-          end: 'max',
-          onEnter: () => setScrolledGuarded(true),
-          onLeaveBack: () => setScrolledGuarded(false),
         });
       }
     });
@@ -187,12 +181,11 @@ export function Navbar() {
       tlRef.current = null;
       ctx.revert();
     };
-    // Intentionally exclude drawerOpen so opening the drawer does not rebuild ScrollTriggers
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHome, location.pathname, prefersReduced]);
+  }, [isHome, prefersReduced]);
 
   // Synchronize logo/header cleanly if mobile drawer opens/closes at hero top
   useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
     const tl = tlRef.current;
     if (!tl || !isHome) return;
     if (drawerOpen) {
@@ -203,17 +196,20 @@ export function Navbar() {
   }, [drawerOpen, isHome]);
 
   useEffect(() => {
+    restoreFocusRef.current = false;
     setDrawerOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (!drawerOpen) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    restoreFocusRef.current = true;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     pause();
 
-    requestAnimationFrame(() => {
+    const rafId = requestAnimationFrame(() => {
       drawerCloseBtnRef.current?.focus({ preventScroll: true });
     });
 
@@ -243,10 +239,13 @@ export function Navbar() {
 
     document.addEventListener('keydown', onKey);
     return () => {
+      cancelAnimationFrame(rafId);
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
       resume();
-      previouslyFocused?.focus({ preventScroll: true });
+      if (restoreFocusRef.current) {
+        previouslyFocused?.focus({ preventScroll: true });
+      }
     };
   }, [drawerOpen, pause, resume]);
 
@@ -413,7 +412,11 @@ export function Navbar() {
                   }`}
                 >
                   {user.role === 'admin' ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.5} />
+                    <ShieldCheck
+                      className={`h-3.5 w-3.5 ${inverted ? 'text-sand' : 'text-terracotta'}`}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                   ) : (
                     <User className="h-3.5 w-3.5" strokeWidth={1.5} />
                   )}
