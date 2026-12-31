@@ -30,9 +30,10 @@ export function RoomImage({
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    setLoaded(false);
     setDisableWebp(false);
     setFailed(false);
+    const img = imgRef.current;
+    setLoaded(Boolean(img && img.complete && img.naturalWidth > 0));
   }, [src]);
 
   useEffect(() => {
