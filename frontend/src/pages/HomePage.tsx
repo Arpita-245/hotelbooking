@@ -74,14 +74,13 @@ export function HomePage() {
     EXPERIENCES.find((item) => item.id === activeExpId) ?? DEFAULT_EXPERIENCE;
 
   const [heroStage, setHeroStage] = useState<'pool' | 'lobby' | 'none'>('pool');
-  const [heroLoaded, setHeroLoaded] = useState(false);
+  const [heroLoaded, setHeroLoaded] = useState(true);
 
-  // Refs separated cleanly: outer wrapper for parallax, inner wrapper for entrance clip/scale
+  // Refs separated cleanly: outer wrapper for parallax, inner wrapper for entrance scale/opacity
   const pageRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLElement>(null);
   const heroParallaxRef = useRef<HTMLDivElement>(null);
   const heroEntranceRef = useRef<HTMLDivElement>(null);
-  const heroImgRef = useRef<HTMLImageElement>(null);
   const heroTitleWrapRef = useRef<HTMLDivElement>(null);
   const gallerySectionRef = useRef<HTMLElement>(null);
   const galleryViewportRef = useRef<HTMLDivElement>(null);
@@ -91,15 +90,6 @@ export function HomePage() {
   const mobileCarouselRef = useRef<HTMLDivElement>(null);
   const [galleryPinned, setGalleryPinned] = useState(false);
   const loadAbortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const img = heroImgRef.current;
-    if (!img) return;
-    img.setAttribute('fetchpriority', 'high');
-    if (img.complete && img.naturalWidth > 0) {
-      setHeroLoaded(true);
-    }
-  }, [heroStage]);
 
   const loadRooms = useCallback(() => {
     loadAbortRef.current?.abort();
@@ -157,13 +147,12 @@ export function HomePage() {
       if (heroEntranceRef.current) {
         gsap.fromTo(
           heroEntranceRef.current,
-          { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.07 },
+          { scale: 1.055 },
           {
-            clipPath: 'inset(0% 0% 0% 0%)',
             scale: 1,
-            duration: 1.25,
+            duration: 1.15,
             ease: 'power3.out',
-            clearProps: 'clipPath,transform',
+            clearProps: 'transform',
           },
         );
       }
@@ -228,10 +217,11 @@ export function HomePage() {
       });
 
       gsap.from('.chapter-01-media', {
-        clipPath: 'inset(7% 0% 0% 0%)',
-        duration: 1,
+        y: 20,
+        opacity: 0,
+        duration: 0.9,
         ease: 'power3.out',
-        clearProps: 'clipPath',
+        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#chapter-01',
           start: 'top 82%',
@@ -283,6 +273,8 @@ export function HomePage() {
 
         viewport.scrollLeft = 0;
 
+        const setProgressScale = progress ? gsap.quickSetter(progress, 'scaleX') : null;
+
         const tween = gsap.to(track, {
           x: () => -getScrollDistance(),
           ease: 'none',
@@ -306,9 +298,7 @@ export function HomePage() {
               }
             },
             onUpdate: (self) => {
-              if (progress) {
-                gsap.set(progress, { scaleX: self.progress });
-              }
+              setProgressScale?.(self.progress);
             },
           },
         });
@@ -357,7 +347,7 @@ export function HomePage() {
         : desktopViewport.clientWidth / 3;
       desktopViewport.scrollBy({
         left: direction * Math.round(stepPx),
-        behavior: 'smooth',
+        behavior: prefersReduced ? 'auto' : 'smooth',
       });
       return;
     }
@@ -366,7 +356,7 @@ export function HomePage() {
       const amount = Math.round(mobileCarouselRef.current.clientWidth * 0.85);
       mobileCarouselRef.current.scrollBy({
         left: direction * amount,
-        behavior: 'smooth',
+        behavior: prefersReduced ? 'auto' : 'smooth',
       });
     }
   };
@@ -402,23 +392,29 @@ export function HomePage() {
           <div ref={heroEntranceRef} className="h-full w-full">
             {heroStage !== 'none' && (
               <picture className="block h-full w-full">
+                {heroStage === 'pool' && (
+                  <source
+                    media="(max-width: 768px)"
+                    srcSet="/images/hero-pool-mobile.webp"
+                    type="image/webp"
+                  />
+                )}
                 <source srcSet={heroWebp} type="image/webp" />
                 <img
-                  ref={heroImgRef}
                   src={heroPng}
                   alt={
                     heroStage === 'pool'
                       ? 'Aurelia Grand coastal infinity pool overlooking calm horizon waters'
                       : 'Aurelia Grand sunlit travertine lobby with sculptural arches'
                   }
+                  width={1600}
+                  height={1066}
                   loading="eager"
-                  decoding="sync"
-                  onLoad={() => {
-                    setHeroLoaded(true);
-                    ScrollTrigger.refresh();
-                  }}
+                  decoding="auto"
+                  {...({ fetchpriority: 'high' } as Record<string, string>)}
+                  onLoad={() => setHeroLoaded(true)}
                   onError={handleHeroError}
-                  className={`h-full w-full object-cover object-center transition-opacity duration-700 ${
+                  className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
                     heroLoaded ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
@@ -430,7 +426,7 @@ export function HomePage() {
         {/* Layered ocean scrims for reliable text contrast across viewports */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ocean-deep/85 via-ocean/25 to-ocean-deep/45"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ocean-deep/85 via-ocean/40 to-ocean-deep/50"
         />
         <div
           aria-hidden="true"
@@ -488,7 +484,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => scrollTo('#chapter-01', false)}
-              className="group hidden items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-porcelain/90 transition-colors hover:text-white sm:inline-flex"
+              className="group hidden items-center gap-3 text-[11px] font-medium uppercase tracking-[0.22em] text-porcelain transition-colors hover:text-white sm:inline-flex"
             >
               <span>Scroll to explore</span>
               <span className="relative h-7 w-px overflow-hidden bg-white/30">
@@ -651,7 +647,11 @@ export function HomePage() {
 
         <div className="mt-7 lg:mt-8">
           {loading ? (
-            <div className="editorial-container grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div
+              role="status"
+              aria-label="Loading residences"
+              className="editorial-container grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+            >
               {[0, 1, 2].map((idx) => (
                 <div key={idx} className="space-y-3">
                   <div className="aspect-[16/10] animate-pulse bg-sand" />
@@ -688,7 +688,7 @@ export function HomePage() {
                   >
                     <div
                       ref={galleryTrackRef}
-                      className="flex w-full items-stretch pb-2 will-change-transform"
+                      className={`flex w-full items-stretch pb-2 ${galleryPinned ? 'will-change-transform' : ''}`}
                       style={{ gap: 'var(--gallery-gap)' }}
                     >
                       {rooms.map((room, index) => (
@@ -752,15 +752,34 @@ export function HomePage() {
               aria-label="Sanctuary experiences"
               className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-limestone sm:gap-x-8"
             >
-              {EXPERIENCES.map((item) => {
+              {EXPERIENCES.map((item, idx) => {
                 const isActive = item.id === activeExpId;
                 return (
                   <button
                     key={item.id}
+                    id={`exp-tab-${item.id}`}
                     type="button"
                     role="tab"
+                    tabIndex={isActive ? 0 : -1}
                     aria-selected={isActive}
+                    aria-controls={`exp-panel-${item.id}`}
                     onClick={() => setActiveExpId(item.id)}
+                    onKeyDown={(e) => {
+                      let nextIdx: number | null = null;
+                      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % EXPERIENCES.length;
+                      else if (e.key === 'ArrowLeft')
+                        nextIdx = (idx - 1 + EXPERIENCES.length) % EXPERIENCES.length;
+                      else if (e.key === 'Home') nextIdx = 0;
+                      else if (e.key === 'End') nextIdx = EXPERIENCES.length - 1;
+                      if (nextIdx !== null) {
+                        e.preventDefault();
+                        const next = EXPERIENCES[nextIdx];
+                        if (next) {
+                          setActiveExpId(next.id);
+                          document.getElementById(`exp-tab-${next.id}`)?.focus();
+                        }
+                      }
+                    }}
                     className={`relative shrink-0 whitespace-nowrap pb-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
                       isActive ? 'text-ocean' : 'text-slateink hover:text-ocean'
                     }`}
@@ -786,6 +805,10 @@ export function HomePage() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeExp.id}
+                id={`exp-panel-${activeExp.id}`}
+                role="tabpanel"
+                aria-labelledby={`exp-tab-${activeExp.id}`}
+                tabIndex={0}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
