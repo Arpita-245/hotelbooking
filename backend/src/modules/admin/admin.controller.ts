@@ -40,12 +40,16 @@ export const getAuditLogs: AsyncRequestHandler = async (req, res) => {
 };
 
 export const exportBookingsCsv: AsyncRequestHandler = async (req, res) => {
-  const query = parseOrThrow(listBookingsQuerySchema, {
-    ...req.query,
+  const MAX_EXPORT_ROWS = 5000;
+  const parsed = parseOrThrow(listBookingsQuerySchema, req.query);
+  const query = {
+    ...parsed,
     page: 1,
-    limit: 5000,
+    limit: MAX_EXPORT_ROWS,
+  };
+  const { bookings, total } = await bookingsService.listAllBookings(query, {
+    maxLimit: MAX_EXPORT_ROWS,
   });
-  const { bookings } = await bookingsService.listAllBookings(query, { maxLimit: 5000 });
 
   const header = [
     'ID',
@@ -89,5 +93,7 @@ export const exportBookingsCsv: AsyncRequestHandler = async (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="aurelia-bookings.csv"');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Export-Row-Count', String(bookings.length));
+  res.setHeader('X-Export-Truncated', total > bookings.length ? 'true' : 'false');
   res.status(200).send(csv);
 };
