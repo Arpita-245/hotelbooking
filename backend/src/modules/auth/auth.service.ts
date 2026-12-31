@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import type { PoolClient } from 'pg';
 import { mapUserRow } from '../../db/mappers';
+import { pool } from '../../db/pool';
 import { getPgErrorCode } from '../../middleware/errorHandler';
 import type { AuthUser } from '../../types/api';
 import { HttpError } from '../../utils/httpError';
@@ -43,16 +45,23 @@ export interface AuthResult {
   refreshToken: string;
 }
 
-async function issueSession(user: AuthUser, meta?: SessionMeta): Promise<AuthResult> {
+async function issueSession(
+  user: AuthUser,
+  meta?: SessionMeta,
+  db?: PoolClient,
+): Promise<AuthResult> {
   const refreshToken = generateRefreshToken();
   const expiresAt = new Date(Date.now() + REFRESH_SESSION_TTL_MS);
-  const session = await authRepo.createRefreshSession({
-    userId: user.id,
-    tokenHash: hashRefreshToken(refreshToken),
-    expiresAt,
-    userAgent: meta?.userAgent,
-    ipAddress: meta?.ipAddress,
-  });
+  const session = await authRepo.createRefreshSession(
+    {
+      userId: user.id,
+      tokenHash: hashRefreshToken(refreshToken),
+      expiresAt,
+      userAgent: meta?.userAgent,
+      ipAddress: meta?.ipAddress,
+    },
+    db,
+  );
 
   return {
     user: { ...user, sessionId: session.id },
@@ -68,32 +77,56 @@ export async function registerGuest(input: RegisterInput, meta?: SessionMeta): P
   }
 
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+  const client = await pool.connect();
+  let released = false;
 
   try {
-    const created = await authRepo.createGuestUser({
-      fullName: input.fullName,
-      email: input.email,
-      passwordHash,
-      phone: input.phone ?? null,
-    });
+    await client.query('BEGIN');
+    const created = await authRepo.createGuestUser(
+      {
+        fullName: input.fullName,
+        email: input.email,
+        passwordHash,
+        phone: input.phone ?? null,
+      },
+      client,
+    );
     const user = mapUserRow(created);
-    const result = await issueSession(user, meta);
-    await recordAuditLog({
-      requestId: meta?.requestId,
-      actorUserId: user.id,
-      actorRole: user.role,
-      action: 'auth.registered',
-      entityType: 'user',
-      entityId: user.id,
-      metadata: { email: user.email },
-    });
+    const result = await issueSession(user, meta, client);
+    await recordAuditLog(
+      {
+        requestId: meta?.requestId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'auth.registered',
+        entityType: 'user',
+        entityId: user.id,
+        metadata: { email: user.email },
+      },
+      client,
+    );
+    await client.query('COMMIT');
     emitAdminAuditChanged();
     return result;
   } catch (err) {
+    let destroyClient = false;
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
+    }
     if (getPgErrorCode(err) === '23505') {
       throw new HttpError(409, 'EMAIL_EXISTS', 'An account with this email address already exists.');
     }
     throw err;
+  } finally {
+    if (!released) {
+      client.release();
+    }
   }
 }
 
@@ -132,6 +165,7 @@ export async function refreshSession(
   const newRefreshToken = generateRefreshToken();
   const rotated = await authRepo.rotateRefreshSession({
     sessionId: existing.id,
+    oldTokenHash: tokenHash,
     newTokenHash: hashRefreshToken(newRefreshToken),
     newExpiresAt: new Date(Date.now() + REFRESH_SESSION_TTL_MS),
   });
@@ -209,31 +243,57 @@ export async function changePassword(
   input: ChangePasswordInput,
   meta?: SessionMeta,
 ): Promise<AuthResult> {
-  const row = await authRepo.findUserById(user.id);
-  if (!row) {
-    throw new HttpError(404, 'NOT_FOUND', 'User account not found.');
-  }
-
-  const valid = await bcrypt.compare(input.currentPassword, row.password_hash);
-  if (!valid) {
-    throw new HttpError(401, 'UNAUTHORIZED', 'Current password is incorrect.');
-  }
-
   const newHash = await bcrypt.hash(input.newPassword, BCRYPT_COST);
-  await authRepo.updateUserPassword(user.id, newHash);
-  const revokedCount = await authRepo.revokeAllUserSessions(user.id);
-  const freshSession = await issueSession(mapUserRow(row), meta);
+  const client = await pool.connect();
+  let released = false;
 
-  await recordAuditLog({
-    requestId: meta?.requestId,
-    actorUserId: user.id,
-    actorRole: user.role,
-    action: 'auth.password_changed',
-    entityType: 'auth',
-    entityId: user.id,
-    metadata: { revokedSessions: revokedCount },
-  });
-  emitAdminAuditChanged();
+  try {
+    await client.query('BEGIN');
+    const row = await authRepo.findUserByIdForUpdate(user.id, client);
+    if (!row) {
+      throw new HttpError(404, 'NOT_FOUND', 'User account not found.');
+    }
 
-  return freshSession;
+    const valid = await bcrypt.compare(input.currentPassword, row.password_hash);
+    if (!valid) {
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
+    }
+
+    await authRepo.updateUserPassword(user.id, newHash, client);
+    const revokedCount = await authRepo.revokeAllUserSessions(user.id, undefined, client);
+    const freshSession = await issueSession(mapUserRow(row), meta, client);
+
+    await recordAuditLog(
+      {
+        requestId: meta?.requestId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'auth.password_changed',
+        entityType: 'auth',
+        entityId: user.id,
+        metadata: { revokedSessions: revokedCount },
+      },
+      client,
+    );
+
+    await client.query('COMMIT');
+    emitAdminAuditChanged();
+    return freshSession;
+  } catch (err) {
+    let destroyClient = false;
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
+    }
+    throw err;
+  } finally {
+    if (!released) {
+      client.release();
+    }
+  }
 }
