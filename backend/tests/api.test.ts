@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import type { Express } from 'express';
+import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -321,8 +322,10 @@ describe('Aurelia Grand Hotel API integration suite', () => {
     );
 
     process.env.NODE_ENV = 'test';
-    process.env.DATABASE_URL = safeTestUrl;
     process.env.TEST_DATABASE_URL = safeTestUrl;
+    if (process.env.DATABASE_URL === safeTestUrl) {
+      delete process.env.DATABASE_URL;
+    }
     process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? TEST_ORIGIN;
     process.env.ADMIN_EMAIL = ADMIN_EMAIL;
     process.env.ADMIN_PASSWORD = ADMIN_PASSWORD;
@@ -1238,6 +1241,171 @@ describe('Aurelia Grand Hotel API integration suite', () => {
         .delete(`/api/rooms/${createdRoomId}`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect(okDelete.status).toBe(200);
+    });
+  });
+
+  describe('7. Phase 5 security & validation regressions', () => {
+    it('returns 400 VALIDATION_ERROR for null bytes (PG 22021), query arrays, and oversized price bounds', async () => {
+      const nullSearch = await request(app).get('/api/rooms?search=a%00b');
+      expect(nullSearch.status).toBe(400);
+      expect((nullSearch.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      const nullBookingName = await request(app).post('/api/bookings').send({
+        roomId: rooms.deluxeId,
+        customerName: 'Al\u0000ice',
+        customerEmail: 'alice@example.com',
+        checkInDate: futureDate(10),
+        checkOutDate: futureDate(12),
+        guests: 1,
+      });
+      expect(nullBookingName.status).toBe(400);
+      expect((nullBookingName.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      const minPriceArray = await request(app).get('/api/rooms?minPrice[]=50');
+      expect(minPriceArray.status).toBe(400);
+      expect((minPriceArray.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      const guestsArray = await request(app).get('/api/rooms?guests[]=2');
+      expect(guestsArray.status).toBe(400);
+      expect((guestsArray.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      const minPriceTooLarge = await request(app).get('/api/rooms?minPrice=100000000');
+      expect(minPriceTooLarge.status).toBe(400);
+      expect((minPriceTooLarge.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      const maxPriceTooLarge = await request(app).get('/api/rooms?maxPrice=999999999');
+      expect(maxPriceTooLarge.status).toBe(400);
+      expect((maxPriceTooLarge.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('rejects bcrypt >72-byte UTF-8 passwords on register and login with 400 VALIDATION_ERROR', async () => {
+      const ascii73 = 'a'.repeat(73);
+      const multibyte73 = '€'.repeat(25); // 25 * 3 UTF-8 bytes = 75 bytes (>72)
+
+      for (const password of [ascii73, multibyte73]) {
+        const regRes = await request(app).post('/api/auth/register').send({
+          fullName: 'Long Password Test',
+          email: 'longpw@aurelia-test.local',
+          password,
+        });
+        expect(regRes.status).toBe(400);
+        expect((regRes.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+        const loginRes = await request(app).post('/api/auth/login').send({
+          email: GUEST_A_EMAIL,
+          password,
+        });
+        expect(loginRes.status).toBe(400);
+        expect((loginRes.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('rejects expired JWTs, tampered JWTs, and cross-purpose session/booking tokens with 401', async () => {
+      const created = await createConfirmedBooking({
+        roomId: rooms.deluxeId,
+        checkInDate: futureDate(11),
+        checkOutDate: futureDate(13),
+      });
+      expect(created.status).toBe(201);
+      const bookingId = created.body.data.id;
+      const bookingToken = created.body.meta?.bookingToken ?? '';
+
+      const expiredJwt = jwt.sign(
+        {
+          sub: String(guestAUserId),
+          email: GUEST_A_EMAIL,
+          fullName: GUEST_A_NAME,
+          role: 'guest',
+          typ: 'session',
+          exp: Math.floor(Date.now() / 1000) - 60,
+        },
+        process.env.JWT_SECRET!,
+      );
+      const expiredRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${expiredJwt}`);
+      expect(expiredRes.status).toBe(401);
+
+      const tamperedJwt = `${guestAToken.slice(0, -2)}${guestAToken.endsWith('aa') ? 'bb' : 'aa'}`;
+      const tamperedRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${tamperedJwt}`);
+      expect(tamperedRes.status).toBe(401);
+
+      const bookingAsSession = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${bookingToken}`);
+      expect(bookingAsSession.status).toBe(401);
+
+      const sessionAsBooking = await request(app)
+        .get(`/api/bookings/${bookingId}`)
+        .set('X-Booking-Token', guestAToken);
+      expect(sessionAsBooking.status).toBe(401);
+    });
+
+    it('rejects oversized JSON (413), malformed JSON (400), unsafe imageUrl schemes (400), and computes exact cent totals', async () => {
+      const oversized = await request(app)
+        .post('/api/bookings')
+        .set('Content-Type', 'application/json')
+        .send(JSON.stringify({ specialRequests: 'x'.repeat(120 * 1024) }));
+      expect(oversized.status).toBe(413);
+
+      const malformed = await request(app)
+        .post('/api/bookings')
+        .set('Content-Type', 'application/json')
+        .send('{"roomId": 1,');
+      expect(malformed.status).toBe(400);
+
+      for (const badUrl of [
+        'javascript:alert(1)',
+        'data:image/png;base64,iVBORw0KGgo=',
+        '//evil.example/a.png',
+        '/images/room\nfoo.png',
+        '/images\\room.png',
+      ]) {
+        const res = await request(app)
+          .post('/api/rooms')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: 'Unsafe Image Test',
+            roomType: 'Single',
+            pricePerNight: 150,
+            description: 'Testing image URL validation rules safely.',
+            imageUrl: badUrl,
+            maxGuests: 1,
+            amenities: ['Wi-Fi'],
+            isAvailable: true,
+          });
+        expect(res.status, badUrl).toBe(400);
+        expect((res.body as ErrorEnvelope).error.code, badUrl).toBe('VALIDATION_ERROR');
+      }
+
+      const centRoom = await request(app)
+        .post('/api/rooms')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          name: 'Precision Rate Room',
+          roomType: 'Double',
+          pricePerNight: 199.99,
+          description: 'Verifying exact integer-cent arithmetic on decimal room rates.',
+          imageUrl: '/images/room-double-classic.png',
+          maxGuests: 2,
+          amenities: ['Wi-Fi'],
+          isAvailable: true,
+        });
+      expect(centRoom.status).toBe(201);
+      const centRoomId = (centRoom.body as SuccessEnvelope<RoomResponse>).data.id;
+
+      const centBooking = await createConfirmedBooking({
+        roomId: centRoomId,
+        checkInDate: futureDate(10),
+        checkOutDate: futureDate(13),
+        guests: 2,
+      });
+      expect(centBooking.status).toBe(201);
+      expect(centBooking.body.data.nights).toBe(3);
+      expect(centBooking.body.data.pricePerNightSnapshot).toBe(199.99);
+      expect(centBooking.body.data.totalAmount).toBe(599.97);
     });
   });
 });
