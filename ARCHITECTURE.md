@@ -303,12 +303,15 @@ All images live in `frontend/public/images/` and are served at `/images/<filenam
   - `/bookings` — Guest "Find My Booking" (reference + email lookup), "My Bookings" (when signed in), and protected link/tab to **Management View** (`/admin`)
   - `/login` — Sign in / Create guest account (clean luxury editorial form, redirects to previous page or `/admin` for admins)
   - `/admin` — Protected Admin Management View (all saved bookings with assignment-required fields, KPI summary, room inventory CRUD + availability toggle)
-- **Palette & Typography (Editorial Luxury Hospitality):**
-  - Background: `#FAF8F5` (warm ivory/alabaster) · Surface: `#FFFFFF` · Border: `#E7E2D9` (stone)
-  - Primary/Ink: `#1C1917` (deep charcoal/espresso) · Muted text: `#57534E` (WCAG AA on ivory)
-  - Accent: `#9A7237` (accessible muted champagne/antique gold for text/links; `#A8834A` for borders/icons)
-  - Status badges: Confirmed `#166534` on `#DCFCE7` · Cancelled `#9F1239` on `#FFE4E6`
-  - Fonts: `Playfair Display` (editorial serif headings) + `Inter` (clean sans-serif UI/body, `tabular-nums` for prices/dates/totals)
+- **Palette & Typography (Coastal Architectural Sanctuary — Finalized):**
+  - Ground (`porcelain`): `#F7F6F2` · Surface (`chalk`): `#FDFCF9` · Hairline (`limestone`): `#E3DFD5` · Band (`sand`): `#E9E2D5`
+  - Primary/Ink (`ocean`): `#0E2433` (`ocean-deep`: `#091A25`) · Body (`bark`): `#2B2623` · Muted (`slateink`): `#58514A` (WCAG AA >7:1)
+  - Accent (`terracotta`): `#A3573B` (`terracotta-text`: `#86432B` WCAG AA) · Hairline rule (`bronze`): `#9C8566`
+  - Status badges: Confirmed `#174E3A` on `#E4EFEA` · Cancelled `#7F2331` on `#F5E6E8`
+  - Fonts: `Cormorant Garamond` (display serif, lining numerals on prices) + `Plus Jakarta Sans` (UI/body)
+  - Spacing system: CSS `clamp()` tokens (`--space-section`: `36px` mobile / `52px` tablet / `72px` desktop)
+  - Brand assets: `/images/brand/aurelia-logo.png` (`1968×489` transparent CSS-mask) + `/images/brand/aurelia-monogram.png` (`479×472` + favicon suite)
+  - Additional hero/experience media: `/images/hero-pool.{png,webp}`, `/images/exp-terrace.{png,webp}`, `/images/exp-dining.{png,webp}`
 - **Env Vars:**
   - `backend/.env.example`: `PORT=4000`, `NODE_ENV=development`, `DATABASE_URL=postgresql://localhost:5432/hotel_booking`, `TEST_DATABASE_URL=postgresql://localhost:5432/hotel_booking_test`, `FRONTEND_ORIGIN=http://localhost:5173`, `JWT_SECRET=replace-with-at-least-32-char-random-secret`, `ADMIN_EMAIL=admin@aureliagrand.com`, `ADMIN_PASSWORD=replace-with-strong-admin-password`, `ADMIN_FULL_NAME=Aurelia Concierge Admin`
   - `frontend/.env.example`: `VITE_API_BASE_URL=/api`
