@@ -31,6 +31,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
         code: err.code,
         message: err.message,
         ...(err.details ? { details: err.details } : {}),
+        ...(res.getHeader('X-Request-Id') ? { requestId: String(res.getHeader('X-Request-Id')) } : {}),
       },
     });
     return;
