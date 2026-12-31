@@ -1,8 +1,10 @@
 import { mapBookedRangeRow, mapRoomRow } from '../../db/mappers';
 import { getPgErrorCode } from '../../middleware/errorHandler';
-import type { Room, RoomDetail } from '../../types/api';
+import type { AuthUser, Room, RoomDetail } from '../../types/api';
 import { HttpError } from '../../utils/httpError';
 import { MAX_PG_INT } from '../../utils/sql';
+import { recordAuditLog } from '../audit/audit.service';
+import { emitAdminAuditChanged, emitRoomsChanged } from '../events/events.hub';
 import * as roomsRepo from './rooms.repo';
 import type { CreateRoomInput, ListRoomsQuery, UpdateRoomInput } from './rooms.schema';
 
@@ -35,25 +37,73 @@ export async function getRoomDetail(roomId: number): Promise<RoomDetail> {
   };
 }
 
-export async function createRoom(input: CreateRoomInput): Promise<Room> {
+export async function createRoom(
+  input: CreateRoomInput,
+  actor?: AuthUser,
+  requestId?: string,
+): Promise<Room> {
   const row = await roomsRepo.createRoom(input);
-  return mapRoomRow(row);
+  const room = mapRoomRow(row);
+  await recordAuditLog({
+    requestId,
+    actorUserId: actor?.id ?? null,
+    actorRole: actor?.role ?? null,
+    action: 'room.created',
+    entityType: 'room',
+    entityId: room.id,
+    metadata: { name: room.name, roomType: room.roomType, pricePerNight: room.pricePerNight },
+  });
+  emitRoomsChanged(room.id);
+  emitAdminAuditChanged();
+  return room;
 }
 
-export async function updateRoom(roomId: number, input: UpdateRoomInput): Promise<Room> {
+export async function updateRoom(
+  roomId: number,
+  input: UpdateRoomInput,
+  actor?: AuthUser,
+  requestId?: string,
+): Promise<Room> {
   const row = await roomsRepo.updateRoom(roomId, input);
   if (!row) {
     throw new HttpError(404, 'NOT_FOUND', 'Room not found.');
   }
-  return mapRoomRow(row);
+  const room = mapRoomRow(row);
+  await recordAuditLog({
+    requestId,
+    actorUserId: actor?.id ?? null,
+    actorRole: actor?.role ?? null,
+    action: 'room.updated',
+    entityType: 'room',
+    entityId: room.id,
+    metadata: { fields: Object.keys(input), pricePerNight: room.pricePerNight, isAvailable: room.isAvailable },
+  });
+  emitRoomsChanged(room.id);
+  emitAdminAuditChanged();
+  return room;
 }
 
-export async function deleteRoom(roomId: number): Promise<{ deleted: true; id: number }> {
+export async function deleteRoom(
+  roomId: number,
+  actor?: AuthUser,
+  requestId?: string,
+): Promise<{ deleted: true; id: number }> {
   try {
     const deleted = await roomsRepo.deleteRoomById(roomId);
     if (!deleted) {
       throw new HttpError(404, 'NOT_FOUND', 'Room not found.');
     }
+    await recordAuditLog({
+      requestId,
+      actorUserId: actor?.id ?? null,
+      actorRole: actor?.role ?? null,
+      action: 'room.deleted',
+      entityType: 'room',
+      entityId: roomId,
+      metadata: {},
+    });
+    emitRoomsChanged(roomId);
+    emitAdminAuditChanged();
     return { deleted: true, id: roomId };
   } catch (err) {
     if (getPgErrorCode(err) === '23503') {
