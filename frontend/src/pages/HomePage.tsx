@@ -389,70 +389,73 @@ export function HomePage() {
          ============================================================ */}
       <section
         ref={heroSectionRef}
-        className="relative flex min-h-[min(92svh,760px)] flex-col justify-between overflow-hidden bg-ocean lg:min-h-[min(100svh,820px)]"
+        className="relative flex min-h-[min(92svh,760px)] flex-col justify-between bg-ocean lg:min-h-[min(100svh,820px)]"
       >
-        {/* Outer parallax container extends beyond top/bottom so scrubbing never exposes flat ocean */}
-        <div
-          ref={heroParallaxRef}
-          className="absolute inset-x-0 -inset-y-[8%]"
-        >
-          <div ref={heroEntranceRef} className="h-full w-full">
-            {heroStage !== 'none' && (
-              <picture className="block h-full w-full">
-                {heroStage === 'pool' && (
-                  <source
-                    media="(max-width: 768px)"
-                    srcSet="/images/hero-pool-mobile.webp"
-                    type="image/webp"
+        {/* Clipped background wrapper keeps hero parallax/scrims bounded while allowing the dock shadow to breathe */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {/* Outer parallax container extends beyond top/bottom so scrubbing never exposes flat ocean */}
+          <div
+            ref={heroParallaxRef}
+            className="absolute inset-x-0 -inset-y-[8%]"
+          >
+            <div ref={heroEntranceRef} className="h-full w-full">
+              {heroStage !== 'none' && (
+                <picture className="block h-full w-full">
+                  {heroStage === 'pool' && (
+                    <source
+                      media="(max-width: 768px)"
+                      srcSet="/images/hero-pool-mobile.webp"
+                      type="image/webp"
+                    />
+                  )}
+                  <source srcSet={heroWebp} type="image/webp" />
+                  <img
+                    src={heroPng}
+                    alt={
+                      heroStage === 'pool'
+                        ? 'Aurelia Grand coastal infinity pool overlooking calm horizon waters'
+                        : 'Aurelia Grand sunlit travertine lobby with sculptural arches'
+                    }
+                    width={1600}
+                    height={1066}
+                    loading="eager"
+                    decoding="auto"
+                    {...({ fetchpriority: 'high' } as Record<string, string>)}
+                    onLoad={() => setHeroLoaded(true)}
+                    onError={handleHeroError}
+                    className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
+                      heroLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
-                )}
-                <source srcSet={heroWebp} type="image/webp" />
-                <img
-                  src={heroPng}
-                  alt={
-                    heroStage === 'pool'
-                      ? 'Aurelia Grand coastal infinity pool overlooking calm horizon waters'
-                      : 'Aurelia Grand sunlit travertine lobby with sculptural arches'
-                  }
-                  width={1600}
-                  height={1066}
-                  loading="eager"
-                  decoding="auto"
-                  {...({ fetchpriority: 'high' } as Record<string, string>)}
-                  onLoad={() => setHeroLoaded(true)}
-                  onError={handleHeroError}
-                  className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
-                    heroLoaded ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
-              </picture>
-            )}
+                </picture>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Layered ocean scrims for reliable text contrast across viewports */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ocean-deep/85 via-ocean/40 to-ocean-deep/50"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ocean/70 via-ocean/25 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ocean-deep/75 via-ocean-deep/30 to-transparent"
-        />
+          {/* Layered ocean scrims for reliable text contrast across viewports */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ocean-deep/85 via-ocean/40 to-ocean-deep/50"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ocean/70 via-ocean/25 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ocean-deep/75 via-ocean-deep/30 to-transparent"
+          />
 
-        {/* Swiss Vertical Architectural Grid Lines */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 grid grid-cols-2 md:grid-cols-4"
-        >
-          <div className="hero-grid-line h-full border-r border-white/10" />
-          <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
-          <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
-          <div className="hero-grid-line h-full" />
+          {/* Swiss Vertical Architectural Grid Lines */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 grid grid-cols-2 md:grid-cols-4"
+          >
+            <div className="hero-grid-line h-full border-r border-white/10" />
+            <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
+            <div className="hero-grid-line hidden h-full border-r border-white/10 md:block" />
+            <div className="hero-grid-line h-full" />
+          </div>
         </div>
 
         {/* Exact Navbar Spacer */}
@@ -501,10 +504,14 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Flush Architectural Availability Search Strip */}
+        {/* Architectural Availability Search Strip straddling hero/ivory boundary 50/50 */}
         <div className="relative z-20 mt-auto">
-          <div className="editorial-container pb-0">
-            <div className="hero-search-dock border-x border-limestone shadow-floating">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -bottom-px top-1/2 bg-porcelain"
+          />
+          <div className="editorial-container relative z-10 pb-0">
+            <div className="hero-search-dock border-x border-b border-limestone shadow-floating">
               <SearchBar />
             </div>
           </div>
