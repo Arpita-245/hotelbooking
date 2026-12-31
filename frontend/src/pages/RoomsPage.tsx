@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -22,12 +21,12 @@ function SpreadSkeleton() {
       {[0, 1, 2].map((idx) => (
         <div
           key={idx}
-          className="grid grid-cols-1 gap-8 py-12 lg:grid-cols-12 lg:items-center lg:gap-12"
+          className="grid grid-cols-1 gap-6 py-7 lg:grid-cols-12 lg:items-center lg:gap-8 lg:py-9 xl:gap-10"
         >
           <div className="aspect-[16/10] animate-pulse bg-sand lg:col-span-7" />
-          <div className="space-y-4 lg:col-span-5">
+          <div className="space-y-3 lg:col-span-5">
             <div className="h-3 w-24 animate-pulse bg-sand" />
-            <div className="h-10 w-3/4 animate-pulse bg-sand" />
+            <div className="h-9 w-3/4 animate-pulse bg-sand" />
             <div className="h-4 w-full animate-pulse bg-sand/70" />
             <div className="h-4 w-5/6 animate-pulse bg-sand/70" />
           </div>
@@ -242,16 +241,16 @@ export function RoomsPage() {
   const filterKey = `${urlValues.roomType}|${urlValues.guests}|${urlValues.minPrice}|${urlValues.maxPrice}|${urlValues.checkIn}|${urlValues.checkOut}|${urlValues.search}`;
 
   return (
-    <div className="py-12 lg:py-20">
+    <div className="subpage-shell">
       <div className="editorial-container">
-        <header className="grid grid-cols-1 gap-6 pb-10 lg:grid-cols-12 lg:items-end">
+        <header className="grid grid-cols-1 gap-5 pb-7 lg:grid-cols-12 lg:items-end lg:pb-8">
           <div className="lg:col-span-7">
             <p className="editorial-eyebrow">Residence Index</p>
-            <h1 className="mt-3 font-serif text-5xl leading-[1.02] text-ocean sm:text-6xl lg:text-[68px]">
+            <h1 className="mt-2.5 font-serif text-4xl leading-[1.03] text-ocean sm:text-5xl lg:text-[62px]">
               Rooms &amp; Suites
             </h1>
           </div>
-          <p className="max-w-md text-sm leading-[1.85] text-slateink lg:col-span-5 lg:justify-self-end">
+          <p className="max-w-md text-sm leading-[1.8] text-slateink lg:col-span-5 lg:justify-self-end">
             Filter by room category, nightly rate, guest capacity, or live stay dates. Each
             residence opens to natural daylight and quiet coastal proportion.
           </p>
@@ -292,7 +291,7 @@ export function RoomsPage() {
         </div>
 
         <div className="mt-2">
-          {loading ? (
+          {loading && rooms.length === 0 ? (
             <SpreadSkeleton />
           ) : hasIncompleteDatePair || hasInvertedDatePair ? (
             <div className="py-8">
@@ -339,28 +338,23 @@ export function RoomsPage() {
               />
             </div>
           ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={filterKey}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {rooms.map((room, idx) => (
-                  <RoomCard
-                    key={room.id}
-                    room={room}
-                    index={idx}
-                    variant="spread"
-                    reverse={idx % 2 === 1}
-                    checkIn={hasValidDatePair ? values.checkIn : undefined}
-                    checkOut={hasValidDatePair ? values.checkOut : undefined}
-                    guests={values.guests || undefined}
-                  />
-                ))}
-              </motion.div>
-            </AnimatePresence>
+            <div
+              key={filterKey}
+              className={`transition-opacity duration-200 ${loading ? 'opacity-55' : 'opacity-100'}`}
+            >
+              {rooms.map((room, idx) => (
+                <RoomCard
+                  key={room.id}
+                  room={room}
+                  index={idx}
+                  variant="spread"
+                  reverse={idx % 2 === 1}
+                  checkIn={hasValidDatePair ? urlValues.checkIn : undefined}
+                  checkOut={hasValidDatePair ? urlValues.checkOut : undefined}
+                  guests={urlValues.guests || undefined}
+                />
+              ))}
+            </div>
           )}
         </div>
       </div>
