@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { RoomGridSkeleton } from '../components/LoadingSkeleton';
 import { RoomCard } from '../components/RoomCard';
 import { RoomFilters, type FilterValues } from '../components/RoomFilters';
 import { api, ApiClientError } from '../lib/api';
@@ -14,6 +14,27 @@ import type { Room, RoomType } from '../types/api';
 function parseRoomType(raw: string | null): RoomType | '' {
   if (!raw) return '';
   return ROOM_TYPES.includes(raw as RoomType) ? (raw as RoomType) : '';
+}
+
+function SpreadSkeleton() {
+  return (
+    <div role="status" aria-label="Loading residences" className="divide-y divide-limestone">
+      {[0, 1, 2].map((idx) => (
+        <div
+          key={idx}
+          className="grid grid-cols-1 gap-8 py-12 lg:grid-cols-12 lg:items-center lg:gap-12"
+        >
+          <div className="aspect-[16/10] animate-pulse bg-sand lg:col-span-7" />
+          <div className="space-y-4 lg:col-span-5">
+            <div className="h-3 w-24 animate-pulse bg-sand" />
+            <div className="h-10 w-3/4 animate-pulse bg-sand" />
+            <div className="h-4 w-full animate-pulse bg-sand/70" />
+            <div className="h-4 w-5/6 animate-pulse bg-sand/70" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function RoomsPage() {
@@ -32,7 +53,6 @@ export function RoomsPage() {
     [searchParams],
   );
 
-  // Debounce keyword typing to prevent firing a request on every keystroke
   const [debouncedSearch, setDebouncedSearch] = useState(values.search);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(values.search), 280);
@@ -138,116 +158,128 @@ export function RoomsPage() {
     reloadKey,
   ]);
 
+  const filterKey = `${values.roomType}|${values.guests}|${values.minPrice}|${values.maxPrice}|${values.checkIn}|${values.checkOut}|${debouncedSearch}`;
+
   return (
-    <div className="py-12 lg:py-16">
+    <div className="py-12 lg:py-20">
       <div className="editorial-container">
-        {/* Header */}
-        <header className="max-w-2xl">
-          <p className="editorial-eyebrow">Accommodations</p>
-          <h1 className="mt-2.5 font-serif text-4xl text-espresso sm:text-5xl">
-            Rooms &amp; Suites
-          </h1>
-          <p className="mt-3.5 text-sm leading-relaxed text-mutedstone sm:text-base">
-            Filter by category, nightly rate, guest capacity, or live stay dates to discover
-            your residence at Aurelia Grand.
+        <header className="grid grid-cols-1 gap-6 pb-10 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-7">
+            <p className="editorial-eyebrow">Residence Index</p>
+            <h1 className="mt-3 font-serif text-5xl leading-[1.02] text-ocean sm:text-6xl lg:text-[68px]">
+              Rooms &amp; Suites
+            </h1>
+          </div>
+          <p className="max-w-md text-sm leading-[1.85] text-slateink lg:col-span-5 lg:justify-self-end">
+            Filter by room category, nightly rate, guest capacity, or live stay dates. Each
+            residence opens to natural daylight and quiet coastal proportion.
           </p>
         </header>
 
-        {/* Filters */}
-        <div className="mt-9">
-          <RoomFilters
-            values={values}
-            onChange={updateFilters}
-            onReset={handleReset}
-            resultCount={loading ? undefined : rooms.length}
-          />
-        </div>
+        <RoomFilters
+          values={values}
+          onChange={updateFilters}
+          onReset={handleReset}
+          resultCount={loading || hasIncompleteDatePair || hasInvertedDatePair ? undefined : rooms.length}
+        />
 
-        {/* Incomplete or Inverted Date Hint */}
         {(hasIncompleteDatePair || hasInvertedDatePair) && (
           <div
             role="status"
-            className="mt-5 flex items-center gap-2.5 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            className="mt-6 flex items-center gap-2.5 border border-terracotta/40 bg-terracotta-soft px-4 py-3 text-xs text-bark"
           >
-            <CalendarDays className="h-4 w-4 shrink-0 text-amber-700" />
+            <CalendarDays className="h-4 w-4 shrink-0 text-terracotta" />
             {hasInvertedDatePair
               ? 'Check-out date must be after check-in date to check live availability.'
               : 'Select both check-in and check-out dates to check live availability.'}
           </div>
         )}
 
-        {/* Result Summary Line */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-b border-stoneborder pb-4">
-          <p className="text-sm text-mutedstone tabular-nums">
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs uppercase tracking-[0.16em] text-slateink tabular-nums">
             {loading
-              ? 'Searching accommodations…'
-              : `Showing ${pluralize(rooms.length, 'accommodation')}`}
+              ? 'Updating availability...'
+              : hasIncompleteDatePair || hasInvertedDatePair
+                ? 'Awaiting valid date range'
+                : `Showing ${pluralize(rooms.length, 'residence')}`}
             {hasValidDatePair && !loading && (
-              <span>
-                {' '}
-                available for{' '}
-                <strong className="font-medium text-espresso">
-                  {formatDateRange(values.checkIn, values.checkOut)}
-                </strong>
+              <span className="ml-2 text-ocean">
+                for {formatDateRange(values.checkIn, values.checkOut)}
               </span>
             )}
           </p>
         </div>
 
-        {/* Results */}
-        <div className="mt-8">
+        <div className="mt-2">
           {loading ? (
-            <RoomGridSkeleton count={6} />
+            <SpreadSkeleton />
           ) : hasIncompleteDatePair || hasInvertedDatePair ? (
-            <EmptyState
-              title={
-                hasInvertedDatePair
-                  ? 'Please adjust your stay dates'
-                  : 'Complete your stay dates'
-              }
-              description={
-                hasInvertedDatePair
-                  ? 'Your check-out date must be at least one night after your check-in date to view live availability.'
-                  : 'Choose both a check-in and check-out date above, or clear dates to browse the full collection.'
-              }
-              action={
-                <button
-                  type="button"
-                  onClick={() => updateFilters({ checkIn: '', checkOut: '' })}
-                  className="btn-secondary"
-                >
-                  Clear dates
-                </button>
-              }
-            />
-          ) : error ? (
-            <ErrorBanner
-              title="Could not load rooms"
-              message={error}
-              onRetry={() => setReloadKey((k) => k + 1)}
-            />
-          ) : rooms.length === 0 ? (
-            <EmptyState
-              title="No matching rooms available"
-              description="Try widening your price range, adjusting your guest count, or selecting alternative check-in and check-out dates."
-              action={
-                <button type="button" onClick={handleReset} className="btn-secondary">
-                  Clear all filters
-                </button>
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-              {rooms.map((room) => (
-                <RoomCard
-                  key={room.id}
-                  room={room}
-                  checkIn={hasValidDatePair ? values.checkIn : undefined}
-                  checkOut={hasValidDatePair ? values.checkOut : undefined}
-                  guests={values.guests || undefined}
-                />
-              ))}
+            <div className="py-8">
+              <EmptyState
+                title={
+                  hasInvertedDatePair
+                    ? 'Please adjust your stay dates'
+                    : 'Complete your stay dates'
+                }
+                description={
+                  hasInvertedDatePair
+                    ? 'Your check-out date must be at least one night after check-in to inspect live availability.'
+                    : 'Choose both check-in and check-out dates above, or clear dates to view all residences.'
+                }
+                action={
+                  <button
+                    type="button"
+                    onClick={() => updateFilters({ checkIn: '', checkOut: '' })}
+                    className="btn-secondary"
+                  >
+                    Clear dates
+                  </button>
+                }
+              />
             </div>
+          ) : error ? (
+            <div className="py-8">
+              <ErrorBanner
+                title="Could not load rooms"
+                message={error}
+                onRetry={() => setReloadKey((k) => k + 1)}
+              />
+            </div>
+          ) : rooms.length === 0 ? (
+            <div className="py-8">
+              <EmptyState
+                title="No matching residences"
+                description="Widen your price range, adjust guest capacity, or choose alternative dates."
+                action={
+                  <button type="button" onClick={handleReset} className="btn-secondary">
+                    Clear all filters
+                  </button>
+                }
+              />
+            </div>
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={filterKey}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {rooms.map((room, idx) => (
+                  <RoomCard
+                    key={room.id}
+                    room={room}
+                    index={idx}
+                    variant="spread"
+                    reverse={idx % 2 === 1}
+                    checkIn={hasValidDatePair ? values.checkIn : undefined}
+                    checkOut={hasValidDatePair ? values.checkOut : undefined}
+                    guests={values.guests || undefined}
+                  />
+                ))}
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
       </div>
