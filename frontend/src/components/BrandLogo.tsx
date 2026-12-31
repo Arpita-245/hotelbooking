@@ -1,58 +1,72 @@
-import { forwardRef, useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import gsap from 'gsap';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
-export type BrandLogoTone = 'white' | 'charcoal' | 'ivory';
+export type BrandLogoTone = 'white' | 'dark';
 export type BrandLogoVariant = 'full' | 'monogram';
 
 interface BrandLogoProps {
-  /** 'white' for dark hero, 'charcoal' for light surfaces/sticky header, 'ivory' for dark footer/folio */
+  /** 'white' for dark hero/footer/folio; 'dark' for light header & light surfaces */
   tone?: BrandLogoTone;
-  /** 'full' uses the primary wordmark logo; 'monogram' uses the compact AG emblem */
+  /** 'full' renders the original AG + Aurelia Grand Hotel wordmark; 'monogram' renders the original AG emblem */
   variant?: BrandLogoVariant;
-  /** Slight height step-down when header is in compact scrolled capsule state */
-  compact?: boolean;
-  /** Disable GSAP mount entrance (e.g. inside mobile drawer or repeated lists) */
+  /** Optional refs exposed so Navbar's GSAP ScrollTrigger timeline can crossfade white/dark PNG layers directly */
+  whiteLayerRef?: RefObject<HTMLImageElement>;
+  darkLayerRef?: RefObject<HTMLImageElement>;
+  /** Disable automatic GSAP opacity crossfade when controlled externally by parent timeline */
+  managedCrossfade?: boolean;
+  /** Subtle luxury mount entrance animation */
   animateEntrance?: boolean;
-  /** When true, parent GSAP timeline owns `style.color` exclusively (zero inline React/CSS collision) */
-  managedColor?: boolean;
-  /** Optional explicit Tailwind sizing classes overriding defaults */
+  /** Explicit responsive height class overriding default */
   sizeClassName?: string;
   className?: string;
 }
 
-const TONE_HEX: Record<BrandLogoTone, string> = {
-  white: '#FFFFFF',
-  charcoal: '#1C1917',
-  ivory: '#F5F1EA',
-};
-
-const FULL_LOGO_SRC = '/images/brand/aurelia-logo.png';
-const MONOGRAM_SRC = '/images/brand/aurelia-monogram.png';
+const ASSETS = {
+  full: {
+    dark: '/images/brand/aurelia-logo-dark.png',
+    white: '/images/brand/aurelia-logo-white.png',
+    width: 1968,
+    height: 489,
+    alt: 'Aurelia Grand Hotel',
+  },
+  monogram: {
+    dark: '/images/brand/aurelia-monogram-dark.png',
+    white: '/images/brand/aurelia-monogram-white.png',
+    width: 479,
+    height: 472,
+    alt: 'Aurelia Grand Hotel monogram',
+  },
+} as const;
 
 /**
- * Renders the genuine Aurelia Grand Hotel transparent PNG logo or compact monogram
- * through a CSS alpha mask using `currentColor`. Hover transitions live on an outer
- * wrapper so GSAP entrance transforms on `maskRef` never fight CSS transitions.
+ * Renders ONLY the original Aurelia Grand Hotel transparent PNG assets with stacked
+ * white & dark variants for silky, true-geometry GSAP opacity crossfades (zero CSS
+ * mask hacks, zero custom SVG substitutes, zero rectangular container box).
  */
-export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function BrandLogo(
-  {
-    tone = 'charcoal',
-    variant = 'full',
-    compact = false,
-    animateEntrance = false,
-    managedColor = false,
-    sizeClassName,
-    className = '',
-  },
-  forwardedRef,
-) {
-  const maskRef = useRef<HTMLSpanElement>(null);
+export function BrandLogo({
+  tone = 'dark',
+  variant = 'full',
+  whiteLayerRef,
+  darkLayerRef,
+  managedCrossfade = false,
+  animateEntrance = false,
+  sizeClassName,
+  className = '',
+}: BrandLogoProps) {
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const internalWhiteRef = useRef<HTMLImageElement>(null);
+  const internalDarkRef = useRef<HTMLImageElement>(null);
   const prefersReduced = usePrefersReducedMotion();
+
+  const wRef = whiteLayerRef ?? internalWhiteRef;
+  const dRef = darkLayerRef ?? internalDarkRef;
+
+  const asset = ASSETS[variant];
 
   useEffect(() => {
     if (!animateEntrance || prefersReduced) return;
-    const target = maskRef.current;
+    const target = wrapRef.current;
     if (!target) return;
 
     const ctx = gsap.context(() => {
@@ -63,7 +77,7 @@ export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function Br
           opacity: 1,
           y: 0,
           scale: 1,
-          duration: 0.85,
+          duration: 0.8,
           delay: 0.08,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
@@ -74,39 +88,67 @@ export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function Br
     return () => ctx.revert();
   }, [animateEntrance, prefersReduced]);
 
-  const isMonogram = variant === 'monogram';
-  const maskUrl = `url("${isMonogram ? MONOGRAM_SRC : FULL_LOGO_SRC}")`;
-  const aspectRatio = isMonogram ? '479 / 472' : '1968 / 489';
+  // Smooth GSAP crossfade for standalone tone changes not driven by Navbar's timeline
+  useEffect(() => {
+    if (managedCrossfade) return;
+    const whiteEl = wRef.current;
+    const darkEl = dRef.current;
+    if (!whiteEl || !darkEl) return;
 
-  const defaultSize = isMonogram
-    ? 'h-[32px] lg:h-[40px]'
-    : compact
-      ? 'h-[30px] lg:h-[38px]'
-      : 'h-[32px] lg:h-[44px]';
+    const duration = prefersReduced ? 0 : 0.35;
+    gsap.to(whiteEl, {
+      opacity: tone === 'white' ? 1 : 0,
+      duration,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+    gsap.to(darkEl, {
+      opacity: tone === 'dark' ? 1 : 0,
+      duration,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+  }, [tone, managedCrossfade, prefersReduced, wRef, dRef]);
+
+  const defaultSize =
+    variant === 'monogram' ? 'h-[32px] lg:h-[40px]' : 'h-[30px] sm:h-[34px] lg:h-[42px]';
 
   return (
     <span
-      ref={forwardedRef}
-      style={managedColor ? undefined : { color: TONE_HEX[tone] }}
-      className={`group/logo inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${
-        managedColor ? '' : 'transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
-      } ${className}`}
+      ref={wrapRef}
+      className={`group/logo relative inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${className}`}
     >
-      <span className="inline-flex shrink-0 items-center transition-[transform,opacity] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-80">
-        <span
-          ref={maskRef}
-          role="img"
-          aria-label={isMonogram ? 'Aurelia Grand monogram' : 'Aurelia Grand Hotel'}
-          style={{
-            aspectRatio,
-            WebkitMaskImage: maskUrl,
-            maskImage: maskUrl,
-          }}
-          className={`brand-mark shrink-0 ${
-            isMonogram ? 'brand-mark-center' : ''
-          } ${sizeClassName ?? defaultSize}`}
+      <span
+        className={`relative block shrink-0 transition-[transform,opacity] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-85 ${
+          sizeClassName ?? defaultSize
+        }`}
+        style={{ aspectRatio: `${asset.width} / ${asset.height}` }}
+      >
+        <img
+          ref={dRef}
+          src={asset.dark}
+          alt={tone === 'dark' ? asset.alt : ''}
+          aria-hidden={tone === 'dark' ? undefined : true}
+          width={asset.width}
+          height={asset.height}
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-contain"
+          style={{ opacity: tone === 'dark' ? 1 : 0 }}
+        />
+        <img
+          ref={wRef}
+          src={asset.white}
+          alt={tone === 'white' ? asset.alt : ''}
+          aria-hidden={tone === 'white' ? undefined : true}
+          width={asset.width}
+          height={asset.height}
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-contain"
+          style={{ opacity: tone === 'white' ? 1 : 0 }}
         />
       </span>
     </span>
   );
-});
+}
