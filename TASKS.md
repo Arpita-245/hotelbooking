@@ -1,74 +1,51 @@
-# TASKS.md — 120-Minute Execution Plan
+# TASKS.md — Project Execution & Verification Status
 
-**Deadline:** 120 minutes | **Current State:** ALL PHASES COMPLETE & VERIFIED — live QA passed, screenshots captured, pushed to GitHub (`Arpita-245/hotelbooking`).
-
----
-
-## Phase Timeline & Parallelism
-
-| Phase | Window | Mode | Owner(s) | Status |
-|---|---|---|---|---|
-| **Phase 1 — Architecture & Orchestration** | `00–10m` | Sequential | Coordinator | ✅ Complete & approved (with security/UI refinements) |
-| **Phase 2 — Parallel Build** | `10–60m` | **Parallel (5 streams)** | Agent 01 (`database/`), Agent 02 (`backend/src/`), Agent 03 (`frontend/`), Agent 04 (`backend/tests/`), Media (`frontend/public/images/`) | ✅ Complete |
-| **Phase 3 — Integration, DB Tests & Browser QA** | `60–85m` | Coordinated | Agent 04 (`16/16` Vitest vs `hotel_booking_test`) + `browser` (5 breakpoints + E2E) | ✅ Complete |
-| **Phase 4 — Code Review & Hardening** | `85–105m` | Audit → Fix | Agent 05 (DB, Backend, Frontend, Motion audits) → all `HIGH`/`MEDIUM` fixed | ✅ Complete |
-| **Phase 5 — Brand Assets, Docs, Screenshots & Final Push** | `105–120m` | Parallel | Brand CSS-mask logo + monogram favicons + `README.md` + 8 `docs/screenshots/` | ✅ Complete |
+**Project:** Aurelia Grand Hotel — Hotel Booking Management System  
+**Repository:** `https://github.com/Arpita-245/hotelbooking` (`main`)  
+**Current State:** **Phases 1–7 Complete & Pushed** (local-only, no external deployment).
 
 ---
 
-## Task Checklist
+## Phase Summary
 
-### Phase 1 — Architecture & Orchestration
-- [x] Inspect workspace and confirm Node `v20.20.0`, npm `10.8.2`, PostgreSQL `16.16` + `btree_gist 1.7`
-- [x] Confirm native parallel subagent orchestration (`define_subagent` / `invoke_subagent`)
-- [x] Register Agents 01–05
-- [x] Create `AGENTS.md`, `ARCHITECTURE.md`, `TASKS.md`
-- [x] Sync refined security/access contract (`X-Booking-Token`, protected `GET /api/bookings`, zero PII on public endpoints, reserved `frontend/public/images/`)
+| Phase | Scope | Status |
+|---|---|---|
+| **Phase 1 — Architecture & Orchestration** | Finalized stack (PostgreSQL 16 + `btree_gist`, Express/TS, React/Vite/TS, Zod, JWT), `AGENTS.md`, `ARCHITECTURE.md`, `TASKS.md`, refined security/privacy rules | Complete |
+| **Phase 2 — Core Parallel Build** | `database/` schema + seed + verify, `backend/` REST API, `frontend/` coastal luxury editorial UI, local media PNG + WebP assets, Vitest integration suite | Complete |
+| **Phase 3 — Integration, DB Verification & Browser QA** | `database/verify.sql`, live multi-viewport Chrome checks, E2E booking/cancel verification | Complete |
+| **Phase 4 — Code Review, Brand Restoration & Targeted UI Fixes** | Parallel audits (DB, Backend, Frontend, Motion, Spacing), original transparent Aurelia Grand PNG/WebP logos with GSAP crossfade, flush ivory scrolled header with center capsule, unclipped 3-up desktop carousel | Complete |
+| **Phase 5 — Security, Hardening & Assignment Compliance** | `TEST_DATABASE_URL` fail-closed, `pool.on('error')`, PG `22021` -> `400`, query-array & price-cap validation, bcrypt 72-byte UTF-8 check, `idx_bookings_user_id`, `safeNextPath` hardening, refreshed `docs/screenshots/`, `README.md` (`20/20` tests) | Complete |
+| **Phase 6 — Production Performance, A11y & Code Quality** | Route code-splitting (`React.lazy`), split `vendor-gsap`/`vendor-framer` + lazy `lenis`, `hero-pool-mobile.webp`, right-sized brand WebPs, async Google Fonts, `robots.txt` + OG tags, `TRUST_PROXY`, pool timeouts, `Cache-Control: no-store`, `agh_has_session` hint cookie, terracotta focus rings & `>= 3:1` borders, Lighthouse Desktop **`98/100/100/100`**, Mobile **`81/100/100/100`** | Complete |
+| **Phase 7 — Advanced Backend Engineering & Local DX** | Additive migrations `001` & `002` (zero data loss), `15m` access + rotating SHA-256 `7d` refresh sessions (`refresh_sessions`), `/profile`, password change, `logout-all`, booking modification & `confirmed`/`checked_in`/`checked_out`/`cancelled` lifecycle, `EXCLUDE USING gist` guarding `confirmed` + `checked_in`, zero-PII public & admin SSE, `audit_logs`, customer directory, sorting/pagination, formula-safe CSV export, OpenAPI `3.0.3` Swagger UI (`/api/docs`), structured JSON logs + `X-Request-Id`, root `npm run dev` (`scripts/dev.mjs`), **`23/23` Vitest tests**, clean-checkout build verified | Complete |
 
-### Phase 2 — Active Parallel Streams
+---
 
-#### Agent 01 — Database Engineer (`database/`) ✅ COMPLETE
-- [x] `database/schema.sql` (`btree_gist`, `rooms`, `users`, `bookings`, `EXCLUDE USING gist`, `CHECK`, generated `nights`, indexes, triggers)
-- [x] `database/seed.sql` (8 realistic rooms matching `ARCHITECTURE.md` image paths + 4 non-overlapping sample bookings incl. 1 cancelled)
-- [x] `database/verify.sql` (table counts, constraints, rolled-back overlap test proving `23P01`, back-to-back, cancel+rebook, `23514`, `23505`)
-- [x] `database/README.md` (setup & verification commands)
-- [x] Create `hotel_booking` & `hotel_booking_test` DBs, apply schema + seed (verified idempotent), run `verify.sql` — ALL PASS
+## Verified Checklist
 
-#### Agent 02 — Backend Engineer (`backend/` excluding `backend/tests/`) ✅ COMPLETE
-- [x] Scaffold `package.json`, `tsconfig.json`, `vitest.config.ts`, `.env.example`, create local `.env` (gitignored, mode `0600`), install deps
-- [x] Core config, `pg` pool, idempotent `db/setup.ts` (runs `schema.sql`, `seed.sql`, seeds admin from env), mappers (OID 1082 dates), utils (`dates`, `reference`, `httpError`, `tokens`, `sql`)
-- [x] Security middleware (`helmet`, `cors`, `express-rate-limit`, `cookie-parser`, Zod validator, auth/RBAC + `X-Booking-Token`, safe error handler)
-- [x] Public endpoints: `GET /api/health`, `GET /api/rooms` (all filters + date availability), `GET /api/rooms/:id` (non-PII `bookedRanges`), `POST /api/bookings` (server-side total + `FOR UPDATE` + `SAVEPOINT` + `23P01 -> 409` + returns `bookingToken`), `POST /api/bookings/lookup`
-- [x] Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- [x] Protected endpoints: `GET /api/bookings/mine`, `GET /api/bookings` (admin only), `GET /api/bookings/:idOrRef` (admin/owner/`X-Booking-Token`), `PATCH /api/bookings/:idOrRef/cancel`, `GET /api/admin/stats`, admin room CRUD (`POST`/`PATCH`/`DELETE /api/rooms`)
-- [x] Verify `tsc --noEmit && npm run build && npm run db:setup` — ALL PASS
+### Database (`database/`)
+- [x] `migrations/001_initial_schema.sql` & `migrations/002_phase7_engineering.sql` (additive, idempotent, applied to `hotel_booking` preserving all existing records)
+- [x] `schema.sql`, `seed.sql`, `verify.sql` (all catalog, trigger, `23P01`, `[)` back-to-back, cancel+rebook, `23514`, and `23505` checks pass)
+- [x] `database/README.md` with local `pg_dump` / `pg_restore` backup & restore commands
 
-#### Agent 03 — Frontend & UI/UX Engineer (`frontend/` excluding `frontend/public/images/`) ✅ COMPLETE
-- [x] Scaffold Vite + React + TS (strict + `noUncheckedIndexedAccess`) + Tailwind + React Router + `lucide-react` + `.env.example` + `/api` proxy
-- [x] Editorial luxury design system (warm ivory `#FAF8F5`, charcoal `#1C1917`, champagne gold `#9A7237`/`#A8834A` + AA `brass-text: #825F2A`, `Playfair Display` + `Inter`)
-- [x] `HomePage` (hero + interactive availability search + hotel story + highlights + featured rooms + location/contact)
-- [x] `RoomsPage` (filters: type, price range, keyword, dates, guests) + `RoomDetailPage` (amenities, non-PII occupied dates, Book Now)
-- [x] `BookPage` (booking form + sticky live price breakdown + error states) + `ConfirmationPage` (reference code, print receipt, cancel action via `bookingToken`)
-- [x] `BookingsPage` (Find My Booking via ref + email, My Bookings when signed in, link/callout to protected Staff Management view)
-- [x] `LoginPage` (sign in / register) + `AdminPage` (protected management view: all saved bookings w/ assignment fields, KPIs, room inventory CRUD + availability toggle)
-- [x] Zero mock data; loading/empty/success/error states; mobile-first responsive; `tsc --noEmit && npm run build` — ALL PASS (`dist/` in 2.61s)
+### Backend (`backend/`)
+- [x] Clean layered architecture (`routes -> controller -> service -> repo`)
+- [x] Structured JSON logging + `X-Request-Id` correlation + `Cache-Control: no-store`
+- [x] Auth lifecycle: register, login, `15m` access JWT + `7d` rotating `refresh_sessions`, logout, `logout-all`, `/me`, `/profile`, password change, rate limiting
+- [x] Booking engine: availability queries, transactional `FOR UPDATE` + `SAVEPOINT` + `23P01 -> 409`, integer-cent server pricing, `AGH-YYYY-XXXXXX` references, modify, check-in, check-out, cancel
+- [x] Admin APIs: live KPIs & recent reservations, paginated/sorted bookings, customers, immutable `audit_logs`, formula-safe RFC 4180 CSV export
+- [x] Real-time SSE: `GET /api/events` (zero PII) & `GET /api/admin/events` (admin-only)
+- [x] OpenAPI `3.0.3` spec (`/api/docs/openapi.json`) & interactive Swagger UI (`/api/docs/`)
+- [x] **`23/23`** Vitest + Supertest integration tests passing against `hotel_booking_test`
 
-#### Media Generation (`image-generator` → `frontend/public/images/`)
-- [ ] `hero-lobby.png`
-- [ ] `room-single-quiet.png`
-- [ ] `room-single-courtyard.png`
-- [ ] `room-double-classic.png`
-- [ ] `room-double-garden.png`
-- [ ] `room-deluxe-terrace.png`
-- [ ] `room-deluxe-panoramic.png`
-- [ ] `room-suite-aurelia.png`
-- [ ] `room-family-residence.png`
+### Frontend (`frontend/`) & Media (`frontend/public/images/`)
+- [x] Coastal luxury editorial theme (`porcelain`, `chalk`, `limestone`, `sand`, `ocean`, `terracotta`, `bronze`, `Cormorant Garamond` + `Plus Jakarta Sans`)
+- [x] Original transparent Aurelia Grand wordmark & monogram assets (PNG + right-sized WebP) with GSAP crossfade and favicon suite
+- [x] 12 local landscape photos in both `.png` and `.webp` + `hero-pool-mobile.webp`
+- [x] Routes: `/`, `/rooms`, `/rooms/:id`, `/book`, `/confirmation/:referenceCode`, `/bookings`, `/login`, `/profile`, `/admin`, `*` (lazy-loaded non-home routes)
+- [x] Single-flight `401 -> /api/auth/refresh -> retry`, SSE live sync hook, `ModifyBookingModal`, 4-status `StatusBadge`, 4-tab `AdminPage`
+- [x] `typecheck`, `tsconfig.node.json`, `vite build`, `EM_DASH_COUNT=0`, `LOCALSTORAGE_COUNT=0`, clean-checkout `npm ci && npm run build` all pass
 
-#### Agent 04 — Integration & QA Engineer (`backend/tests/`, `docs/screenshots/`, `README.md`) 🔄 Tests Passing
-- [x] Author `backend/tests/api.test.ts` covering all required scenarios (success, invalid dates, invalid email, capacity, client price spoofing, overlap `409`, simultaneous `Promise.all` race booking, back-to-back checkout/check-in, cancel & rebook, unauthorized `401`/`403` access, DB persistence, public PII hygiene)
-- [x] Execute tests against isolated `hotel_booking_test` — **15 / 15 PASS** (3.27s)
-- [ ] Write concise interview-ready `README.md` + save real screenshots in `docs/screenshots/`
-
-#### Agent 05 — Code Reviewer (read-only)
-- [ ] Audit `database/`, `backend/src/`, and `frontend/src/` as each completes
-- [ ] Report prioritized findings (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`) to Coordinator
+### Docs & Verification Artifacts
+- [x] `README.md` with architecture, API reference, local `npm run dev` commands, interview talking points, and deployment notes
+- [x] 8 refreshed screenshots in `docs/screenshots/`
+- [x] Remaining honest notes: Chrome remote debugging was cancelled (final Phase 7 `AGH-2027-K4H5SM` cancellation completed via real local REST API with audit trail); mobile Lighthouse Performance is `81` (CSR SPA mount cost under Slow 4G CPU throttling); `zod 3->4` / `react-router 6->7` npm advisories intentionally left unforced; no external deployment per user instruction.
