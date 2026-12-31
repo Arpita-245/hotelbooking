@@ -1,0 +1,74 @@
+# TASKS.md — 120-Minute Execution Plan
+
+**Deadline:** 120 minutes | **Current State:** Phase 2 ACTIVE — parallel subagents running.
+
+---
+
+## Phase Timeline & Parallelism
+
+| Phase | Window | Mode | Owner(s) | Status |
+|---|---|---|---|---|
+| **Phase 1 — Architecture & Orchestration** | `00–10m` | Sequential | Coordinator | ✅ Complete & approved (with security/UI refinements) |
+| **Phase 2 — Parallel Build** | `10–60m` | **Parallel (5 streams)** | Agent 01 (`database/`), Agent 02 (`backend/src/`), Agent 03 (`frontend/`), Agent 04 (`backend/tests/` authoring), Media (`frontend/public/images/`) | 🔄 In Progress |
+| **Phase 3 — Integration, DB Tests & Browser QA** | `60–85m` | Coordinated | Agent 04 (run tests vs `hotel_booking_test`) + `browser` (live desktop + mobile) | ⏳ Pending |
+| **Phase 4 — Code Review & Hardening** | `85–105m` | Audit → Fix | Agent 05 (read-only audit as modules land) → targeted fixes | ⏳ Pending |
+| **Phase 5 — Docs, Screenshots & Final Verification** | `105–120m` | Parallel | Agent 04 (`README.md`, `docs/screenshots/`) + Coordinator | ⏳ Pending |
+
+---
+
+## Task Checklist
+
+### Phase 1 — Architecture & Orchestration
+- [x] Inspect workspace and confirm Node `v20.20.0`, npm `10.8.2`, PostgreSQL `16.16` + `btree_gist 1.7`
+- [x] Confirm native parallel subagent orchestration (`define_subagent` / `invoke_subagent`)
+- [x] Register Agents 01–05
+- [x] Create `AGENTS.md`, `ARCHITECTURE.md`, `TASKS.md`
+- [x] Sync refined security/access contract (`X-Booking-Token`, protected `GET /api/bookings`, zero PII on public endpoints, reserved `frontend/public/images/`)
+
+### Phase 2 — Active Parallel Streams
+
+#### Agent 01 — Database Engineer (`database/`)
+- [ ] `database/schema.sql` (`btree_gist`, `rooms`, `users`, `bookings`, `EXCLUDE USING gist`, `CHECK`, generated `nights`, indexes, triggers)
+- [ ] `database/seed.sql` (8 realistic rooms matching `ARCHITECTURE.md` image paths + 4 non-overlapping sample bookings incl. 1 cancelled)
+- [ ] `database/verify.sql` (table counts, constraints, rolled-back overlap test proving `23P01`)
+- [ ] `database/README.md` (setup & verification commands)
+- [ ] Create `hotel_booking` & `hotel_booking_test` DBs, apply schema + seed, run `verify.sql`
+
+#### Agent 02 — Backend Engineer (`backend/` excluding `backend/tests/`)
+- [ ] Scaffold `package.json`, `tsconfig.json`, `vitest.config.ts`, `.env.example`, create local `.env` (gitignored), install deps
+- [ ] Core config, `pg` pool, idempotent `db/setup.ts` (runs `schema.sql`, `seed.sql`, seeds admin from env), mappers, utils (`dates`, `reference`, `httpError`)
+- [ ] Security middleware (`helmet`, `cors`, `express-rate-limit`, `cookie-parser`, Zod validator, auth/RBAC + `X-Booking-Token`, safe error handler)
+- [ ] Public endpoints: `GET /api/health`, `GET /api/rooms` (all filters + date availability), `GET /api/rooms/:id` (non-PII `bookedRanges`), `POST /api/bookings` (server-side total + transaction + `23P01 -> 409` + returns `bookingToken`), `POST /api/bookings/lookup`
+- [ ] Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- [ ] Protected endpoints: `GET /api/bookings/mine`, `GET /api/bookings` (admin only), `GET /api/bookings/:idOrRef` (admin/owner/`X-Booking-Token`), `PATCH /api/bookings/:idOrRef/cancel` (admin/owner/`X-Booking-Token`), `GET /api/admin/stats`, admin room CRUD (`POST`/`PATCH`/`DELETE /api/rooms`)
+- [ ] Verify `tsc --noEmit && npm run build`
+
+#### Agent 03 — Frontend & UI/UX Engineer (`frontend/` excluding `frontend/public/images/`)
+- [ ] Scaffold Vite + React + TS + Tailwind + React Router + `lucide-react` + `.env.example` + `/api` proxy
+- [ ] Editorial luxury design system (warm ivory `#FAF8F5`, charcoal `#1C1917`, champagne gold `#9A7237`/`#A8834A`, `Playfair Display` + `Inter`)
+- [ ] `HomePage` (hero + interactive availability search + hotel story + highlights + featured rooms + location/contact)
+- [ ] `RoomsPage` (filters: type, price range, keyword, dates, guests) + `RoomDetailPage` (amenities, non-PII occupied dates, Book Now)
+- [ ] `BookPage` (booking form + sticky live price breakdown + error states) + `ConfirmationPage` (reference code, print receipt, cancel action via `bookingToken`)
+- [ ] `BookingsPage` (Find My Booking via ref + email, My Bookings when signed in, link/callout to protected Staff Management view)
+- [ ] `LoginPage` (sign in / register) + `AdminPage` (protected management view: all saved bookings w/ assignment fields, KPIs, room inventory CRUD + availability toggle)
+- [ ] Zero mock data; loading/empty/success/error states; mobile-first responsive; `tsc --noEmit && npm run build`
+
+#### Media Generation (`image-generator` → `frontend/public/images/`)
+- [ ] `hero-lobby.png`
+- [ ] `room-single-quiet.png`
+- [ ] `room-single-courtyard.png`
+- [ ] `room-double-classic.png`
+- [ ] `room-double-garden.png`
+- [ ] `room-deluxe-terrace.png`
+- [ ] `room-deluxe-panoramic.png`
+- [ ] `room-suite-aurelia.png`
+- [ ] `room-family-residence.png`
+
+#### Agent 04 — Integration & QA Engineer (`backend/tests/`, `docs/screenshots/`, `README.md`)
+- [ ] Author `backend/tests/api.test.ts` covering all required scenarios (success, invalid dates, invalid email, capacity, client price spoofing, overlap `409`, simultaneous `Promise.all` race booking, back-to-back checkout/check-in, cancel & rebook, unauthorized `401`/`403` access, DB persistence, public PII hygiene)
+- [ ] Execute tests against isolated `hotel_booking_test` once Agent 01 + Agent 02 finish
+- [ ] Write concise interview-ready `README.md` + save real screenshots in `docs/screenshots/`
+
+#### Agent 05 — Code Reviewer (read-only)
+- [ ] Audit `database/`, `backend/src/`, and `frontend/src/` as each completes
+- [ ] Report prioritized findings (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`) to Coordinator
