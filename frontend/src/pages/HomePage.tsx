@@ -52,7 +52,7 @@ const EXPERIENCES: ExperienceItem[] = [
     label: 'Evening Table',
     title: 'Coastal produce served simply.',
     description:
-      'As the water cools, our dining room sets a short menu built around local line-caught fish, orchard fruit, olive oil, and cellar whites poured beneath soft plaster vaults.',
+      'Slow seasonal plates and chilled coastal pours served by candlelight beside the limestone rocks as twilight settles over the water.',
     image: '/images/exp-dining.png',
     detail: 'Breakfast and evening service',
   },
@@ -400,6 +400,10 @@ export function HomePage() {
         />
         <div
           aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-ocean/70 via-ocean/25 to-transparent"
+        />
+        <div
+          aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-ocean-deep/75 via-ocean-deep/30 to-transparent"
         />
 
@@ -415,12 +419,12 @@ export function HomePage() {
         </div>
 
         {/* Spacer for header height */}
-        <div className="h-24 shrink-0" />
+        <div className="h-[72px] shrink-0 lg:h-20" />
 
         {/* Oversized Editorial Headline with Parallax Depth */}
         <div
           ref={heroTitleWrapRef}
-          className="editorial-container relative z-10 my-auto py-8 sm:py-12 will-change-transform"
+          className="editorial-container relative z-10 my-auto py-4 sm:py-7 lg:py-8 will-change-transform"
         >
           <div className="overflow-hidden">
             <p className="hero-reveal-line text-[10px] font-medium uppercase tracking-[0.34em] text-sand sm:text-[11px]">
@@ -428,21 +432,21 @@ export function HomePage() {
             </p>
           </div>
 
-          <h1 className="mt-4 font-serif font-light text-porcelain">
+          <h1 className="mt-3 font-serif font-light text-porcelain sm:mt-4">
             <span className="block overflow-hidden pb-1">
-              <span className="hero-reveal-line block text-[clamp(3.6rem,11.5vw,9.8rem)] uppercase leading-[0.88] tracking-[-0.03em]">
+              <span className="hero-reveal-line block text-[clamp(3.3rem,10.8vw,9.2rem)] uppercase leading-[0.88] tracking-[-0.03em]">
                 Aurelia
               </span>
             </span>
             <span className="block overflow-hidden pb-3 sm:pl-[6%]">
-              <span className="hero-reveal-line block text-[clamp(2.4rem,6.8vw,5.9rem)] italic font-light leading-[0.94] tracking-[-0.015em] text-sand">
+              <span className="hero-reveal-line block text-[clamp(2.2rem,6.3vw,5.4rem)] italic font-light leading-[0.94] tracking-[-0.015em] text-sand">
                 Stillness by the Sea
               </span>
             </span>
           </h1>
 
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-6 border-t border-white/20 pt-5">
-            <p className="max-w-md text-xs leading-relaxed text-porcelain/85 sm:text-sm">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-white/25 pt-4 sm:mt-6 sm:pt-5">
+            <p className="max-w-md text-xs leading-relaxed text-porcelain/90 sm:text-sm">
               Limestone architecture, open horizon terraces, and quiet residences reserved
               directly with instant confirmation.
             </p>
@@ -756,7 +760,7 @@ export function HomePage() {
 
                 <div className="space-y-6 lg:col-span-5">
                   <p className="font-mono text-xs uppercase tracking-[0.22em] text-terracotta-text">
-                    Chapter {activeExp.index}
+                    Moment {activeExp.index}
                   </p>
                   <h3 className="font-serif text-4xl leading-[1.08] text-ocean sm:text-[44px]">
                     {activeExp.title}
