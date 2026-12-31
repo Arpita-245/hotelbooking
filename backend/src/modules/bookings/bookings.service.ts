@@ -490,31 +490,57 @@ export async function checkInBooking(
     );
   }
 
-  const updated = await bookingsRepo.transitionBookingStatus(
-    Number(existing.id),
-    'confirmed',
-    'checked_in',
-    'checked_in_at',
-  );
-  if (!updated) {
-    throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Booking status changed concurrently.');
+  const client = await pool.connect();
+  let released = false;
+  try {
+    await client.query('BEGIN');
+    const updated = await bookingsRepo.transitionBookingStatus(
+      Number(existing.id),
+      'confirmed',
+      'checked_in',
+      'checked_in_at',
+      client,
+    );
+    if (!updated) {
+      throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Booking status changed concurrently.');
+    }
+
+    await recordAuditLog(
+      {
+        requestId,
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: 'booking.checked_in',
+        entityType: 'booking',
+        entityId: updated.reference_code,
+        metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
+      },
+      client,
+    );
+
+    await client.query('COMMIT');
+    const booking = mapBookingRow(updated);
+    emitAvailabilityChanged(booking.roomId);
+    emitAdminBookingEvent('booking.checked_in', booking.id, booking.roomId);
+    emitAdminAuditChanged();
+    return booking;
+  } catch (err) {
+    let destroyClient = false;
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
+    }
+    throw err;
+  } finally {
+    if (!released) {
+      client.release();
+    }
   }
-
-  await recordAuditLog({
-    requestId,
-    actorUserId: actor.id,
-    actorRole: actor.role,
-    action: 'booking.checked_in',
-    entityType: 'booking',
-    entityId: updated.reference_code,
-    metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
-  });
-
-  const booking = mapBookingRow(updated);
-  emitAvailabilityChanged(booking.roomId);
-  emitAdminBookingEvent('booking.checked_in', booking.id, booking.roomId);
-  emitAdminAuditChanged();
-  return booking;
 }
 
 export async function checkOutBooking(
@@ -535,31 +561,57 @@ export async function checkOutBooking(
     );
   }
 
-  const updated = await bookingsRepo.transitionBookingStatus(
-    Number(existing.id),
-    'checked_in',
-    'checked_out',
-    'checked_out_at',
-  );
-  if (!updated) {
-    throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Booking status changed concurrently.');
+  const client = await pool.connect();
+  let released = false;
+  try {
+    await client.query('BEGIN');
+    const updated = await bookingsRepo.transitionBookingStatus(
+      Number(existing.id),
+      'checked_in',
+      'checked_out',
+      'checked_out_at',
+      client,
+    );
+    if (!updated) {
+      throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Booking status changed concurrently.');
+    }
+
+    await recordAuditLog(
+      {
+        requestId,
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: 'booking.checked_out',
+        entityType: 'booking',
+        entityId: updated.reference_code,
+        metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
+      },
+      client,
+    );
+
+    await client.query('COMMIT');
+    const booking = mapBookingRow(updated);
+    emitAvailabilityChanged(booking.roomId);
+    emitAdminBookingEvent('booking.checked_out', booking.id, booking.roomId);
+    emitAdminAuditChanged();
+    return booking;
+  } catch (err) {
+    let destroyClient = false;
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
+    }
+    throw err;
+  } finally {
+    if (!released) {
+      client.release();
+    }
   }
-
-  await recordAuditLog({
-    requestId,
-    actorUserId: actor.id,
-    actorRole: actor.role,
-    action: 'booking.checked_out',
-    entityType: 'booking',
-    entityId: updated.reference_code,
-    metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
-  });
-
-  const booking = mapBookingRow(updated);
-  emitAvailabilityChanged(booking.roomId);
-  emitAdminBookingEvent('booking.checked_out', booking.id, booking.roomId);
-  emitAdminAuditChanged();
-  return booking;
 }
 
 export async function cancelBookingByIdOrRef(
@@ -591,24 +643,59 @@ export async function cancelBookingByIdOrRef(
     );
   }
 
-  const updated = await bookingsRepo.cancelConfirmedBookingById(Number(existing.id));
-  if (!updated) {
-    throw new HttpError(409, 'ALREADY_CANCELLED', 'This booking has already been cancelled.');
+  const client = await pool.connect();
+  let released = false;
+  try {
+    await client.query('BEGIN');
+    const updated = await bookingsRepo.cancelConfirmedBookingById(Number(existing.id), client);
+    if (!updated) {
+      const latest = await bookingsRepo.lockBookingForUpdate(client, Number(existing.id));
+      if (latest && latest.status === 'cancelled') {
+        throw new HttpError(409, 'ALREADY_CANCELLED', 'This booking has already been cancelled.');
+      }
+      throw new HttpError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        latest
+          ? `Bookings with status "${latest.status}" cannot be cancelled.`
+          : 'Booking status changed concurrently.',
+      );
+    }
+
+    await recordAuditLog(
+      {
+        requestId,
+        actorUserId: user?.id ?? null,
+        actorRole: user?.role ?? 'guest_token',
+        action: 'booking.cancelled',
+        entityType: 'booking',
+        entityId: updated.reference_code,
+        metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
+      },
+      client,
+    );
+
+    await client.query('COMMIT');
+    const booking = mapBookingRow(updated);
+    emitAvailabilityChanged(booking.roomId);
+    emitAdminBookingEvent('booking.cancelled', booking.id, booking.roomId);
+    emitAdminAuditChanged();
+    return booking;
+  } catch (err) {
+    let destroyClient = false;
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
+    }
+    throw err;
+  } finally {
+    if (!released) {
+      client.release();
+    }
   }
-
-  await recordAuditLog({
-    requestId,
-    actorUserId: user?.id ?? null,
-    actorRole: user?.role ?? 'guest_token',
-    action: 'booking.cancelled',
-    entityType: 'booking',
-    entityId: updated.reference_code,
-    metadata: { bookingId: Number(updated.id), roomId: Number(updated.room_id) },
-  });
-
-  const booking = mapBookingRow(updated);
-  emitAvailabilityChanged(booking.roomId);
-  emitAdminBookingEvent('booking.cancelled', booking.id, booking.roomId);
-  emitAdminAuditChanged();
-  return booking;
 }
