@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useSmoothScroll } from './SmoothScroll';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -28,6 +29,7 @@ export function ConfirmModal({
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const loadingRef = useRef(loading);
+  const { pause, resume } = useSmoothScroll();
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -43,9 +45,10 @@ export function ConfirmModal({
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    pause();
 
     requestAnimationFrame(() => {
-      cancelBtnRef.current?.focus();
+      cancelBtnRef.current?.focus({ preventScroll: true });
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -77,9 +80,10 @@ export function ConfirmModal({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = prevOverflow;
-      previouslyFocused?.focus();
+      resume();
+      previouslyFocused?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, pause, resume]);
 
   if (!open) return null;
 
@@ -92,6 +96,7 @@ export function ConfirmModal({
       aria-describedby="confirm-modal-description"
     >
       <div
+        data-lenis-prevent
         className="absolute inset-0 bg-ocean-deep/60 backdrop-blur-[2px] animate-fade-only"
         onClick={() => {
           if (!loading) onClose();
