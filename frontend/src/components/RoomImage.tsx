@@ -6,6 +6,7 @@ interface RoomImageProps {
   src: string;
   alt: string;
   className?: string;
+  pictureClassName?: string;
   aspectClassName?: string;
   eager?: boolean;
   highPriority?: boolean;
@@ -13,13 +14,14 @@ interface RoomImageProps {
 
 /**
  * Renders local assets with manifest-backed WebP <picture> negotiation,
- * automatic PNG fallback if WebP is unavailable, warm limestone shimmer,
- * explicit aspect ratio for zero CLS, and React 18 warning-free fetchpriority.
+ * separating transform animations (on <picture>) from opacity fade (on <img>)
+ * so images always fade smoothly on load without snapping.
  */
 export function RoomImage({
   src,
   alt,
   className = '',
+  pictureClassName = '',
   aspectClassName = 'aspect-[16/10]',
   eager = false,
   highPriority = false,
@@ -30,10 +32,9 @@ export function RoomImage({
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
+    setLoaded(false);
     setDisableWebp(false);
     setFailed(false);
-    const img = imgRef.current;
-    setLoaded(Boolean(img && img.complete && img.naturalWidth > 0));
   }, [src]);
 
   useEffect(() => {
@@ -43,6 +44,9 @@ export function RoomImage({
       img.setAttribute('fetchpriority', 'high');
     } else {
       img.removeAttribute('fetchpriority');
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
     }
   }, [highPriority, disableWebp, src]);
 
@@ -74,17 +78,17 @@ export function RoomImage({
           className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-sand via-porcelain to-[#DED7C9] px-6 text-center text-ocean"
         >
           <div className="mb-3 flex h-11 w-11 items-center justify-center border border-bronze/50 bg-chalk/80">
-            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.4} />
+            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.5} />
           </div>
           <span className="font-serif text-base tracking-[0.06em] text-ocean">
             Aurelia Grand
           </span>
-          <span className="mt-1 text-[10px] uppercase tracking-[0.22em] text-slateink">
-            Photography Preparing
+          <span className="mt-1 text-[11px] uppercase tracking-[0.18em] text-slateink">
+            Image Coming Soon
           </span>
         </div>
       ) : (
-        <picture className="block h-full w-full">
+        <picture className={`block h-full w-full ${pictureClassName}`}>
           {useWebp && webpSrc && <source srcSet={webpSrc} type="image/webp" />}
           <img
             ref={imgRef}
