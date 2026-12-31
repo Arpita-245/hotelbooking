@@ -23,7 +23,7 @@ export function Layout() {
 
       <main
         id="main-content"
-        className={`flex-1 ${isHome ? '' : 'pt-[82px] print:pt-0'}`}
+        className={`flex-1 ${isHome ? '' : 'pt-[70px] lg:pt-[84px] print:pt-0'}`}
       >
         {/* Opacity-only transition: never introduce a CSS transform ancestor above GSAP pin:true */}
         <AnimatePresence
