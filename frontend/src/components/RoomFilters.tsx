@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { addDaysISO, todayISO } from '../lib/dates';
 import { ROOM_TYPES } from '../lib/format';
@@ -126,7 +127,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
             )}
             Dates &amp; Filters
             {secondaryFilterCount > 0 && (
-              <span className="bg-ocean px-1.5 py-0.5 text-[10px] text-porcelain tabular-nums">
+              <span className="bg-ocean px-1.5 py-0.5 text-[11px] text-porcelain tabular-nums">
                 {secondaryFilterCount}
               </span>
             )}
@@ -153,10 +154,11 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            onAnimationComplete={() => ScrollTrigger.refresh()}
             className="overflow-hidden"
           >
-            <div className="grid grid-cols-1 gap-5 border-t border-limestone py-6 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 gap-5 border-t border-limestone py-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_0.85fr_1.15fr]">
+              <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="filter-search" className="editorial-label">
                   Keyword
                 </label>
@@ -164,6 +166,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
+                    strokeWidth={1.5}
                   />
                   <input
                     id="filter-search"
@@ -176,7 +179,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="filter-check-in" className="editorial-label">
                   Check-In
                 </label>
@@ -190,7 +193,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="filter-check-out" className="editorial-label">
                   Check-Out
                 </label>
@@ -205,7 +208,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="filter-guests" className="editorial-label">
                   Guests
                 </label>
@@ -215,7 +218,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                   onChange={(e) => onChange({ guests: e.target.value })}
                   className="editorial-input-underline tabular-nums"
                 >
-                  <option value="">Any capacity</option>
+                  <option value="">Any</option>
                   {[1, 2, 3, 4, 5, 6].map((n) => (
                     <option key={n} value={String(n)}>
                       {n}+ {n === 1 ? 'Guest' : 'Guests'}
@@ -224,8 +227,8 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid min-w-0 grid-cols-2 gap-3">
+                <div className="min-w-0">
                   <label htmlFor="filter-min-price" className="editorial-label">
                     Min $
                   </label>
@@ -240,7 +243,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                     className="editorial-input-underline tabular-nums"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="filter-max-price" className="editorial-label">
                     Max $
                   </label>
