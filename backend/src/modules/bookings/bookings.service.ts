@@ -69,6 +69,7 @@ export async function createBooking(
   const nights = diffDaysUtc(input.checkInDate, input.checkOutDate);
   const referenceYear = Number(input.checkInDate.slice(0, 4));
   const client = await pool.connect();
+  let released = false;
 
   try {
     await client.query('BEGIN');
@@ -123,11 +124,13 @@ export async function createBooking(
         await client.query('RELEASE SAVEPOINT sp_booking_insert');
         break;
       } catch (err) {
+        let savepointCleanupFailed = false;
         try {
           await client.query('ROLLBACK TO SAVEPOINT sp_booking_insert');
           await client.query('RELEASE SAVEPOINT sp_booking_insert');
         } catch {
-          // Preserve the original error if savepoint cleanup fails (e.g., dropped connection).
+          // Preserve the original error and avoid retrying on a broken transaction/socket.
+          savepointCleanupFailed = true;
         }
 
         const pgCode = getPgErrorCode(err);
@@ -141,7 +144,11 @@ export async function createBooking(
           );
         }
 
-        if (pgCode === '23505' && pgConstraint.includes('reference_code')) {
+        if (
+          !savepointCleanupFailed &&
+          pgCode === '23505' &&
+          pgConstraint.includes('reference_code')
+        ) {
           if (attempt === MAX_REFERENCE_RETRIES - 1) {
             throw new HttpError(
               500,
@@ -172,14 +179,22 @@ export async function createBooking(
 
     return { booking, bookingToken };
   } catch (err) {
+    let destroyClient = false;
     try {
       await client.query('ROLLBACK');
     } catch {
-      // Ignore rollback errors if the connection is already closed.
+      // Discard connection if ROLLBACK fails so a dirty client never returns to the pool.
+      destroyClient = true;
+    }
+    if (destroyClient) {
+      client.release(true);
+      released = true;
     }
     throw err;
   } finally {
-    client.release();
+    if (!released) {
+      client.release();
+    }
   }
 }
 
