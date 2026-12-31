@@ -1612,12 +1612,86 @@ describe('Aurelia Grand Hotel API integration suite', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(csvRes.status).toBe(200);
       expect(csvRes.headers['content-type']).toContain('text/csv');
+      expect(csvRes.headers['x-export-row-count']).toBe('1');
+      expect(csvRes.headers['x-export-truncated']).toBe('false');
       expect(csvRes.text).toContain("'=CMD() Guest");
 
-      // OpenAPI JSON endpoint accessible locally
+      // OpenAPI JSON endpoint matches Phase 8 documented routes & security schemes
       const openApiRes = await request(app).get('/api/docs/openapi.json');
       expect(openApiRes.status).toBe(200);
-      expect((openApiRes.body as { openapi: string }).openapi).toBe('3.0.3');
+      const spec = openApiRes.body as {
+        openapi: string;
+        paths: Record<string, unknown>;
+        components: { securitySchemes: Record<string, unknown> };
+      };
+      expect(spec.openapi).toBe('3.0.3');
+      expect(Object.keys(spec.paths).length).toBe(26);
+      expect(spec.components.securitySchemes).toHaveProperty('refreshCookieAuth');
+    });
+
+    it('Phase 8 regressions: serializes concurrent refresh rotation, separates wrong-password code, and maps URIError/query arrays to 400', async () => {
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .send({
+          fullName: 'Phase Eight Guest',
+          email: 'phase8.race@example.com',
+          password: 'ValidPassword123!',
+        });
+      expect(regRes.status).toBe(201);
+      const guestToken = (regRes.body as SuccessEnvelope<AuthUserResponse, { token: string }>).meta?.token ?? '';
+      const cookies = (regRes.headers['set-cookie'] as unknown as string[] | undefined) ?? [];
+      const refreshCookie = cookies.find((c) => c.startsWith('agh_refresh='))?.split(';')[0] ?? '';
+      expect(refreshCookie).toContain('agh_refresh=');
+
+      // Simultaneous refresh rotation with identical token: exactly 1 succeeds (200) and 1 fails (401)
+      const [r1, r2] = await Promise.all([
+        request(app).post('/api/auth/refresh').set('Cookie', refreshCookie),
+        request(app).post('/api/auth/refresh').set('Cookie', refreshCookie),
+      ]);
+      expect([r1.status, r2.status].sort()).toEqual([200, 401]);
+
+      // Wrong current password returns INVALID_CREDENTIALS (not generic UNAUTHORIZED)
+      const badPw = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${guestToken}`)
+        .send({ currentPassword: 'WrongPassword123!', newPassword: 'NewPassword456!' });
+      expect(badPw.status).toBe(401);
+      expect((badPw.body as ErrorEnvelope).error.code).toBe('INVALID_CREDENTIALS');
+
+      // Query array injection on bookings/admin endpoints returns 400 VALIDATION_ERROR
+      const arrBookings = await request(app)
+        .get('/api/bookings?page[]=2')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(arrBookings.status).toBe(400);
+      expect((arrBookings.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+
+      // Malformed percent-encoding returns 400 VALIDATION_ERROR (never 500)
+      const badUri = await request(app).get('/api/rooms/%E0%A4%A');
+      expect(badUri.status).toBe(400);
+      expect((badUri.body as ErrorEnvelope).error.code).toBe('VALIDATION_ERROR');
+      expect((badUri.body as { error: { requestId?: string } }).error.requestId).toBeTruthy();
+
+      // Atomic booking cancel writes audit log entry in same transaction
+      const createRes = await createConfirmedBooking({
+        roomId: rooms.suiteId,
+        customerName: 'Audit Atomic Guest',
+        customerEmail: 'audit.atomic@example.com',
+        checkInDate: futureDate(18),
+        checkOutDate: futureDate(20),
+        guests: 1,
+        bearerToken: guestToken,
+      });
+      expect(createRes.status).toBe(201);
+      const createdRef = (createRes.body as SuccessEnvelope<BookingResponse>).data.referenceCode;
+      const cancelRes = await request(app)
+        .patch(`/api/bookings/${createdRef}/cancel`)
+        .set('Authorization', `Bearer ${guestToken}`);
+      expect(cancelRes.status).toBe(200);
+      const cancelAudit = await request(app)
+        .get(`/api/admin/audit-logs?action=booking.cancelled&search=${createdRef}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(cancelAudit.status).toBe(200);
+      expect((cancelAudit.body as SuccessEnvelope<unknown[]>).data.length).toBeGreaterThanOrEqual(1);
     });
   });
 });
