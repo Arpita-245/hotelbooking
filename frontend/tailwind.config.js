@@ -4,33 +4,52 @@ export default {
   theme: {
     extend: {
       colors: {
-        alabaster: '#FAF8F5',
-        espresso: '#1C1917',
-        stoneborder: '#E7E2D9',
-        mutedstone: '#57534E',
-        brass: {
-          DEFAULT: '#A8834A',
-          link: '#9A7237',
-          text: '#825F2A',
-          soft: '#F4EDE1',
+        porcelain: '#F7F6F2',
+        chalk: '#FDFCF9',
+        limestone: '#E3DFD5',
+        sand: '#E9E2D5',
+        ocean: {
+          DEFAULT: '#0E2433',
+          deep: '#091A25',
         },
+        aegean: '#1D4257',
+        bark: '#2B2623',
+        slateink: '#58514A',
+        terracotta: {
+          DEFAULT: '#A3573B',
+          text: '#86432B',
+          soft: '#F4EBE6',
+        },
+        bronze: '#9C8566',
         confirmed: {
-          ink: '#166534',
-          bg: '#DCFCE7',
+          ink: '#174E3A',
+          bg: '#E4EFEA',
         },
         cancelled: {
-          ink: '#9F1239',
-          bg: '#FFE4E6',
+          ink: '#7F2331',
+          bg: '#F5E6E8',
+        },
+        // Semantic aliases mapping legacy utility names to the new coastal palette
+        alabaster: '#F7F6F2',
+        espresso: '#0E2433',
+        stoneborder: '#E3DFD5',
+        mutedstone: '#58514A',
+        brass: {
+          DEFAULT: '#9C8566',
+          link: '#A3573B',
+          text: '#86432B',
+          soft: '#F4EBE6',
         },
       },
       fontFamily: {
-        serif: ['"Playfair Display"', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
+        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
       },
       boxShadow: {
-        editorial: '0 24px 60px -24px rgba(28, 25, 23, 0.14)',
-        card: '0 8px 30px -18px rgba(28, 25, 23, 0.12)',
-        floating: '0 18px 50px -18px rgba(28, 25, 23, 0.28)',
+        editorial: '0 28px 70px -28px rgba(14, 36, 51, 0.16)',
+        card: '0 10px 34px -20px rgba(14, 36, 51, 0.12)',
+        floating: '0 20px 55px -20px rgba(14, 36, 51, 0.24)',
+        capsule: '0 14px 40px -18px rgba(14, 36, 51, 0.22)',
       },
       keyframes: {
         'fade-in': {
@@ -41,15 +60,10 @@ export default {
           from: { opacity: '0' },
           to: { opacity: '1' },
         },
-        'slide-in-right': {
-          from: { transform: 'translateX(100%)' },
-          to: { transform: 'translateX(0)' },
-        },
       },
       animation: {
         'fade-in': 'fade-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both',
         'fade-only': 'fade-only 0.25s ease-out both',
-        'slide-in-right': 'slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both',
       },
     },
   },
