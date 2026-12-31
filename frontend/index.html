@@ -3,23 +3,59 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0E2433" />
     <meta
       name="description"
-      content="Aurelia Grand Hotel: coastal architecture, quiet light, and direct suite reservations."
+      content="Aurelia Grand Hotel: coastal architecture, quiet light, and direct suite reservations with live availability and verified pricing."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Aurelia Grand Hotel | Coastal Sanctuary &amp; Reservations" />
+    <meta
+      property="og:description"
+      content="Limestone architecture, open horizon terraces, and quiet residences reserved directly with instant confirmation."
+    />
+    <meta property="og:image" content="/images/hero-pool.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Aurelia Grand Hotel | Coastal Sanctuary &amp; Reservations" />
+    <meta
+      name="twitter:description"
+      content="Limestone architecture, open horizon terraces, and quiet residences reserved directly with instant confirmation."
     />
     <title>Aurelia Grand Hotel | Coastal Sanctuary &amp; Reservations</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
-    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="/images/hero-pool-mobile.webp"
+      media="(max-width: 768px)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="/images/hero-pool.webp"
+      media="(min-width: 769px)"
+      fetchpriority="high"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body class="bg-porcelain text-bark font-sans antialiased selection:bg-ocean selection:text-porcelain">
     <div id="root"></div>
