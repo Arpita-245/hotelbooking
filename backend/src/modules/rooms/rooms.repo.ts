@@ -68,7 +68,7 @@ export async function findRooms(
         SELECT 1
         FROM bookings b
         WHERE b.room_id = r.id
-          AND b.status = 'confirmed'
+          AND b.status IN ('confirmed', 'checked_in')
           AND daterange(b.check_in_date, b.check_out_date, '[)')
               && daterange($${checkInIdx}::date, $${checkOutIdx}::date, '[)')
       )`,
@@ -103,7 +103,7 @@ export async function findUpcomingBookedRanges(roomId: number): Promise<BookedRa
     `SELECT check_in_date, check_out_date
      FROM bookings
      WHERE room_id = $1
-       AND status = 'confirmed'
+       AND status IN ('confirmed', 'checked_in')
        AND check_out_date > $2::date
      ORDER BY check_in_date ASC`,
     [roomId, todayUtc],
