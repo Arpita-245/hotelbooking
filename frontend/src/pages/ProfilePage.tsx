@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { api, ApiClientError } from '../lib/api';
 
 export function ProfilePage() {
-  const { user, loading, refresh, logout } = useAuth();
+  const { user, loading, clearSession, setAuthenticatedUser } = useAuth();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
@@ -23,6 +23,7 @@ export function ProfilePage() {
   const [pwError, setPwError] = useState<string | null>(null);
 
   const [loggingOutAll, setLoggingOutAll] = useState(false);
+  const [logoutAllError, setLogoutAllError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -53,15 +54,20 @@ export function ProfilePage() {
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
-    setProfileSaving(true);
     setProfileError(null);
     setProfileMessage(null);
+    const trimmedName = fullName.trim();
+    if (trimmedName.length < 2) {
+      setProfileError('Full name must be at least 2 characters.');
+      return;
+    }
+    setProfileSaving(true);
     try {
-      await api.updateProfile({
-        fullName: fullName.trim(),
+      const res = await api.updateProfile({
+        fullName: trimmedName,
         phone: phone.trim() || null,
       });
-      await refresh();
+      setAuthenticatedUser(res.data);
       setProfileMessage('Profile details updated.');
     } catch (err) {
       setProfileError(
@@ -74,9 +80,25 @@ export function ProfilePage() {
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
-    setPwSaving(true);
     setPwError(null);
     setPwMessage(null);
+    if (!currentPassword) {
+      setPwError('Current password is required.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      return;
+    }
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      setPwError('New password must be 72 UTF-8 bytes or fewer.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPwError('New password must be different from your current password.');
+      return;
+    }
+    setPwSaving(true);
     try {
       await api.changePassword({ currentPassword, newPassword });
       setCurrentPassword('');
@@ -92,11 +114,18 @@ export function ProfilePage() {
   };
 
   const handleLogoutAll = async () => {
+    setLogoutAllError(null);
     setLoggingOutAll(true);
     try {
       await api.logoutAll();
-      await logout();
+      clearSession();
       navigate('/');
+    } catch (err) {
+      setLogoutAllError(
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to revoke active sessions right now.',
+      );
     } finally {
       setLoggingOutAll(false);
     }
@@ -129,7 +158,7 @@ export function ProfilePage() {
             </p>
           )}
 
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+          <form noValidate onSubmit={(e) => void handleSaveProfile(e)} className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
               <label htmlFor="profile-name" className="editorial-label">
                 Full Name
@@ -141,7 +170,11 @@ export function ProfilePage() {
                 minLength={2}
                 maxLength={120}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  setProfileMessage(null);
+                  setProfileError(null);
+                }}
                 className="editorial-input-underline"
               />
             </div>
@@ -155,7 +188,11 @@ export function ProfilePage() {
                 type="tel"
                 maxLength={40}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setProfileMessage(null);
+                  setProfileError(null);
+                }}
                 placeholder="+41 22 555 0100"
                 className="editorial-input-underline"
               />
@@ -183,7 +220,7 @@ export function ProfilePage() {
             </p>
           )}
 
-          <form onSubmit={(e) => void handleChangePassword(e)} className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+          <form noValidate onSubmit={(e) => void handleChangePassword(e)} className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
               <label htmlFor="pw-current" className="editorial-label">
                 Current Password
@@ -194,7 +231,11 @@ export function ProfilePage() {
                 required
                 autoComplete="current-password"
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setPwMessage(null);
+                  setPwError(null);
+                }}
                 className="editorial-input-underline"
               />
             </div>
@@ -207,9 +248,14 @@ export function ProfilePage() {
                 type="password"
                 required
                 minLength={8}
+                maxLength={128}
                 autoComplete="new-password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  setPwMessage(null);
+                  setPwError(null);
+                }}
                 className="editorial-input-underline"
               />
             </div>
@@ -222,25 +268,30 @@ export function ProfilePage() {
         </section>
 
         {/* Session Security */}
-        <section className="flex flex-col gap-4 border border-limestone bg-sand/40 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ocean" aria-hidden="true" />
-            <div>
-              <h2 className="font-serif text-2xl text-ocean">Active Sessions</h2>
-              <p className="mt-1 text-xs text-slateink">
-                Revoke all refresh sessions across every device and browser immediately.
-              </p>
+        <section className="space-y-4 border border-limestone bg-sand/40 p-6">
+          {logoutAllError && (
+            <ErrorBanner title="Could not revoke sessions" message={logoutAllError} />
+          )}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ocean" aria-hidden="true" />
+              <div>
+                <h2 className="font-serif text-2xl text-ocean">Active Sessions</h2>
+                <p className="mt-1 text-xs text-slateink">
+                  Revoke all refresh sessions across every device and browser immediately.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => void handleLogoutAll()}
+              disabled={loggingOutAll}
+              className="btn-danger shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {loggingOutAll ? 'Revoking...' : 'Sign Out All Devices'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleLogoutAll()}
-            disabled={loggingOutAll}
-            className="btn-danger shrink-0"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            {loggingOutAll ? 'Revoking...' : 'Sign Out All Devices'}
-          </button>
         </section>
       </div>
     </div>
