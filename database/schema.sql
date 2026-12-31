@@ -1,10 +1,15 @@
 -- Aurelia Grand Hotel — PostgreSQL 16 Schema (Idempotent DDL)
--- Contract source of truth: ARCHITECTURE.md Section 3
--- Note: Pure SQL (no psql meta-commands) so Node pg can execute this directly.
+-- Matches migrations 001_initial_schema.sql + 002_phase7_engineering.sql
+-- Pure SQL (no psql meta-commands) so Node pg can execute this directly.
 
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version VARCHAR(64) PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -26,13 +31,14 @@ CREATE TABLE IF NOT EXISTS rooms (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Kept in core schema; admin account is seeded from backend env vars (never SQL).
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     full_name VARCHAR(120) NOT NULL CHECK (char_length(trim(full_name)) >= 2),
     email VARCHAR(255) NOT NULL CHECK (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
     password_hash TEXT NOT NULL,
     role VARCHAR(16) NOT NULL DEFAULT 'guest' CHECK (role IN ('guest', 'admin')),
+    phone VARCHAR(40) NULL,
+    password_changed_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -51,19 +57,47 @@ CREATE TABLE IF NOT EXISTS bookings (
     price_per_night_snapshot NUMERIC(10, 2) NOT NULL CHECK (price_per_night_snapshot > 0),
     total_amount NUMERIC(10, 2) NOT NULL CHECK (total_amount > 0),
     status VARCHAR(16) NOT NULL DEFAULT 'confirmed' CHECK (
-        status IN ('confirmed', 'cancelled')
+        status IN ('confirmed', 'checked_in', 'checked_out', 'cancelled')
     ),
     special_requests TEXT NULL,
+    checked_in_at TIMESTAMPTZ NULL,
+    checked_out_at TIMESTAMPTZ NULL,
+    cancelled_at TIMESTAMPTZ NULL,
+    modified_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT bookings_valid_dates CHECK (check_out_date > check_in_date),
     -- Half-open [) interval permits same-day checkout/check-in.
-    -- Partial WHERE clause frees dates immediately when a booking is cancelled.
+    -- Both confirmed and checked_in bookings block overlapping stays.
     CONSTRAINT bookings_no_overlap EXCLUDE USING gist (
         room_id WITH =,
         daterange(check_in_date, check_out_date, '[)') WITH &&
-    ) WHERE (status = 'confirmed')
+    ) WHERE (status IN ('confirmed', 'checked_in'))
+);
+
+CREATE TABLE IF NOT EXISTS refresh_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ NULL,
+    user_agent VARCHAR(255) NULL,
+    ip_address VARCHAR(64) NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id BIGSERIAL PRIMARY KEY,
+    request_id VARCHAR(64) NULL,
+    actor_user_id INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+    actor_role VARCHAR(16) NULL,
+    action VARCHAR(80) NOT NULL,
+    entity_type VARCHAR(40) NOT NULL,
+    entity_id VARCHAR(64) NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ---------------------------------------------------------------------------
@@ -78,7 +112,13 @@ CREATE INDEX IF NOT EXISTS idx_rooms_filter
 
 CREATE INDEX IF NOT EXISTS idx_bookings_room_dates
     ON bookings (room_id, check_in_date, check_out_date)
-    WHERE status = 'confirmed';
+    WHERE status IN ('confirmed', 'checked_in');
+
+CREATE INDEX IF NOT EXISTS idx_bookings_room_id_all
+    ON bookings (room_id);
+
+CREATE INDEX IF NOT EXISTS idx_bookings_check_in_date
+    ON bookings (check_in_date);
 
 CREATE INDEX IF NOT EXISTS idx_bookings_email_lower
     ON bookings (LOWER(customer_email));
@@ -89,6 +129,23 @@ CREATE INDEX IF NOT EXISTS idx_bookings_status_created
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id
     ON bookings (user_id, created_at DESC)
     WHERE user_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user_id
+    ON refresh_sessions (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_sessions_active_expiry
+    ON refresh_sessions (expires_at)
+    WHERE revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
+    ON audit_logs (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity
+    ON audit_logs (entity_type, entity_id);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor
+    ON audit_logs (actor_user_id)
+    WHERE actor_user_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- updated_at Triggers
