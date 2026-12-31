@@ -247,10 +247,10 @@ export function BookingForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start"
+      className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10"
     >
       {/* Left: Architectural Reservation Form */}
-      <div className="space-y-10 lg:col-span-7">
+      <div className="space-y-8 lg:col-span-7">
         {formError && (
           <div
             role="alert"
@@ -314,13 +314,13 @@ export function BookingForm({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-              <div>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="min-w-0">
                 <label
                   htmlFor="booking-check-in"
                   className="editorial-label flex items-center gap-1.5"
                 >
-                  <CalendarDays className="h-3.5 w-3.5 text-terracotta" />
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} />
                   Check-In
                 </label>
                 <input
@@ -339,12 +339,12 @@ export function BookingForm({
                 )}
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="booking-check-out"
                   className="editorial-label flex items-center gap-1.5"
                 >
-                  <CalendarDays className="h-3.5 w-3.5 text-terracotta" />
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} />
                   Check-Out
                 </label>
                 <input
@@ -371,12 +371,12 @@ export function BookingForm({
                 )}
               </div>
 
-              <div>
+              <div className="min-w-0 sm:col-span-2 xl:col-span-1">
                 <label
                   htmlFor="booking-guests"
                   className="editorial-label flex items-center gap-1.5"
                 >
-                  <Users className="h-3.5 w-3.5 text-terracotta" />
+                  <Users className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} />
                   Guests
                 </label>
                 <select
@@ -525,7 +525,7 @@ export function BookingForm({
                 onChange={(e) => setSpecialRequests(e.target.value)}
                 placeholder="Late arrival time, feather-free bedding, quiet courtyard level..."
                 aria-invalid={Boolean(getFieldError('specialRequests'))}
-                className="editorial-input mt-2 resize-y"
+                className="editorial-input-underline mt-1.5 resize-y"
               />
               {getFieldError('specialRequests') && (
                 <p className="mt-1.5 text-xs text-cancelled-ink">
@@ -606,7 +606,7 @@ export function BookingForm({
 
             <div className="mt-5 flex items-baseline justify-between border-t border-limestone pt-5">
               <div>
-                <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-ocean">
                   Estimated Total
                 </p>
                 <p className="mt-0.5 text-[11px] text-slateink">
@@ -635,8 +635,8 @@ export function BookingForm({
                 Same-day check-out and check-in supported.
               </p>
               <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-confirmed-ink" />
-                Database-level protection prevents overlapping stays.
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-confirmed-ink" strokeWidth={1.5} />
+                Live availability prevents overlapping stays.
               </p>
             </div>
           </div>
