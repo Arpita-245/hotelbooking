@@ -175,6 +175,10 @@ export function RoomsPage() {
     setSearchParams({}, { replace: true });
   }, [setSearchParams]);
 
+  const hasInvalidDateValue =
+    (Boolean(urlValues.checkIn) && !isValidISODate(urlValues.checkIn)) ||
+    (Boolean(urlValues.checkOut) && !isValidISODate(urlValues.checkOut));
+
   const hasValidDatePair =
     isValidISODate(urlValues.checkIn) &&
     isValidISODate(urlValues.checkOut) &&
@@ -188,8 +192,10 @@ export function RoomsPage() {
     isValidISODate(urlValues.checkOut) &&
     urlValues.checkOut <= urlValues.checkIn;
 
+  const hasDateProblem = hasInvalidDateValue || hasIncompleteDatePair || hasInvertedDatePair;
+
   useEffect(() => {
-    if (hasIncompleteDatePair || hasInvertedDatePair) {
+    if (hasDateProblem) {
       setLoading(false);
       setError(null);
       setRooms([]);
@@ -238,8 +244,7 @@ export function RoomsPage() {
     urlValues.checkOut,
     urlValues.search,
     hasValidDatePair,
-    hasIncompleteDatePair,
-    hasInvertedDatePair,
+    hasDateProblem,
     reloadKey,
   ]);
 
@@ -264,18 +269,20 @@ export function RoomsPage() {
           values={values}
           onChange={updateFilters}
           onReset={handleReset}
-          resultCount={loading || hasIncompleteDatePair || hasInvertedDatePair ? undefined : rooms.length}
+          resultCount={loading || hasDateProblem ? undefined : rooms.length}
         />
 
-        {(hasIncompleteDatePair || hasInvertedDatePair) && (
+        {hasDateProblem && (
           <div
             role="status"
             className="mt-6 flex items-center gap-2.5 border border-terracotta/40 bg-terracotta-soft px-4 py-3 text-xs text-bark"
           >
             <CalendarDays className="h-4 w-4 shrink-0 text-terracotta" />
-            {hasInvertedDatePair
-              ? 'Check-out date must be after check-in date to check live availability.'
-              : 'Select both check-in and check-out dates to check live availability.'}
+            {hasInvalidDateValue
+              ? 'One or more stay dates are not valid calendar dates. Please pick valid check-in and check-out dates.'
+              : hasInvertedDatePair
+                ? 'Check-out date must be after check-in date to check live availability.'
+                : 'Select both check-in and check-out dates to check live availability.'}
           </div>
         )}
 
@@ -283,7 +290,7 @@ export function RoomsPage() {
           <p className="text-xs uppercase tracking-[0.16em] text-slateink tabular-nums">
             {loading
               ? 'Updating availability...'
-              : hasIncompleteDatePair || hasInvertedDatePair
+              : hasDateProblem
                 ? 'Awaiting valid date range'
                 : `Showing ${pluralize(rooms.length, 'residence')}`}
             {hasValidDatePair && !loading && (
@@ -297,7 +304,7 @@ export function RoomsPage() {
         <div className="mt-2">
           {loading && rooms.length === 0 ? (
             <SpreadSkeleton />
-          ) : hasIncompleteDatePair || hasInvertedDatePair ? (
+          ) : hasDateProblem ? (
             <div className="py-8">
               <EmptyState
                 title={
