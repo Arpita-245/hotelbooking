@@ -6,6 +6,7 @@ import { BookingReceipt } from '../components/BookingReceipt';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { PageLoader } from '../components/LoadingSkeleton';
+import { ModifyBookingModal } from '../components/ModifyBookingModal';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiClientError } from '../lib/api';
 import { getBookingToken, saveBookingToken } from '../lib/bookingTokens';
@@ -38,6 +39,7 @@ export function ConfirmationPage() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
 
+  const [modifyModalOpen, setModifyModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -281,17 +283,31 @@ export function ConfirmationPage() {
             )}
             <div>
               <p className="editorial-eyebrow">
-                {booking.status === 'confirmed' ? 'Reservation Confirmed' : 'Reservation Cancelled'}
+                {booking.status === 'confirmed'
+                  ? 'Reservation Confirmed'
+                  : booking.status === 'checked_in'
+                    ? 'Guest Checked In'
+                    : booking.status === 'checked_out'
+                      ? 'Stay Completed'
+                      : 'Reservation Cancelled'}
               </p>
               <h1 className="mt-1.5 font-serif text-3xl leading-tight text-ocean sm:text-4xl">
                 {booking.status === 'confirmed'
                   ? `Your stay is reserved, ${booking.customerName.split(' ')[0]}.`
-                  : 'Your reservation has been cancelled.'}
+                  : booking.status === 'checked_in'
+                    ? `Welcome to Aurelia Grand, ${booking.customerName.split(' ')[0]}.`
+                    : booking.status === 'checked_out'
+                      ? 'Thank you for staying with us.'
+                      : 'Your reservation has been cancelled.'}
               </h1>
               <p className="mt-1.5 text-sm text-slateink">
                 {booking.status === 'confirmed'
                   ? 'Keep or print your reservation folio below for arrival.'
-                  : 'These dates have been returned to general availability.'}
+                  : booking.status === 'checked_in'
+                    ? 'Your suite is currently occupied. Our concierge desk is available anytime.'
+                    : booking.status === 'checked_out'
+                      ? 'Your final reservation folio remains available for print.'
+                      : 'These dates have been returned to general availability.'}
               </p>
             </div>
           </div>
@@ -322,9 +338,17 @@ export function ConfirmationPage() {
           <BookingReceipt
             booking={booking}
             cancelling={cancelling}
+            onRequestModify={() => setModifyModalOpen(true)}
             onRequestCancel={() => setCancelModalOpen(true)}
           />
         </motion.div>
+
+        <ModifyBookingModal
+          booking={modifyModalOpen ? booking : null}
+          bookingToken={getBookingToken(booking.referenceCode)}
+          onUpdated={(updated) => setBooking(updated)}
+          onClose={() => setModifyModalOpen(false)}
+        />
 
         <ConfirmModal
           open={cancelModalOpen}
