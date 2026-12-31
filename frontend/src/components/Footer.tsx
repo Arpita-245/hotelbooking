@@ -15,7 +15,7 @@ export function Footer() {
               aria-label="Aurelia Grand Hotel home"
               className="inline-flex items-center bg-transparent"
             >
-              <BrandLogo tone="white" sizeClassName="h-[36px] lg:h-[44px]" />
+              <BrandLogo tone="white" loading="lazy" sizeClassName="h-[36px] lg:h-[44px]" />
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-[1.75] text-porcelain/80">
               Limestone architecture, open horizon terraces, and quiet residences along the
@@ -23,10 +23,10 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="min-w-0">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
+          <nav aria-label="Footer" className="min-w-0">
+            <h2 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
               Directory
-            </h3>
+            </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-porcelain/80">
               <li>
                 <Link to="/" className="transition-colors hover:text-white">
@@ -54,35 +54,35 @@ export function Footer() {
                 </Link>
               </li>
             </ul>
-          </div>
+          </nav>
 
           <div className="min-w-0">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
+            <h2 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
               Concierge Desk
-            </h3>
+            </h2>
             <ul className="mt-4 space-y-3 text-sm text-porcelain/80">
               <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} aria-hidden="true" />
                 <span className="min-w-0 break-words">Harbor Pavilion, Coastal Promenade</span>
               </li>
               <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
+                <Phone className="h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} aria-hidden="true" />
                 <span className="tabular-nums">+41 22 555 0194</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} aria-hidden="true" />
                 <span className="min-w-0 break-words">concierge@aureliagrand.com</span>
               </li>
             </ul>
           </div>
 
           <div className="min-w-0">
-            <h3 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
+            <h2 className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-sand/90">
               Arrival Hours
-            </h3>
+            </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-porcelain/80">
               <li className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-sand/90" strokeWidth={1.5} aria-hidden="true" />
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.14em] text-porcelain/65">
                     Check-in
