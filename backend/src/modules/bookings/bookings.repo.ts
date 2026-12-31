@@ -335,8 +335,9 @@ export async function transitionBookingStatus(
   fromStatus: BookingStatus,
   toStatus: BookingStatus,
   timestampColumn: 'checked_in_at' | 'checked_out_at' | 'cancelled_at',
+  db: Pick<PoolClient, 'query'> = pool,
 ): Promise<BookingRow | null> {
-  const result = await pool.query<BookingRow>(
+  const result = await db.query<BookingRow>(
     `WITH updated AS (
        UPDATE bookings
        SET status = $3,
@@ -376,6 +377,9 @@ export async function transitionBookingStatus(
   return result.rows[0] ?? null;
 }
 
-export async function cancelConfirmedBookingById(id: number): Promise<BookingRow | null> {
-  return transitionBookingStatus(id, 'confirmed', 'cancelled', 'cancelled_at');
+export async function cancelConfirmedBookingById(
+  id: number,
+  db: Pick<PoolClient, 'query'> = pool,
+): Promise<BookingRow | null> {
+  return transitionBookingStatus(id, 'confirmed', 'cancelled', 'cancelled_at', db);
 }
