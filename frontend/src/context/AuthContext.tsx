@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api } from '../lib/api';
+import { api, setSessionExpiredHandler } from '../lib/api';
+import { clearAllBookingTokens } from '../lib/bookingTokens';
 import type { AuthUser, LoginPayload, RegisterPayload } from '../types/api';
 
 interface AuthContextValue {
@@ -17,6 +18,8 @@ interface AuthContextValue {
   login: (payload: LoginPayload) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  clearSession: () => void;
+  setAuthenticatedUser: (nextUser: AuthUser) => void;
   refresh: () => Promise<void>;
 }
 
@@ -58,6 +61,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const clearSession = useCallback(() => {
+    authSeqRef.current += 1;
+    clearSessionHintCookie();
+    clearAllBookingTokens();
+    setUser(null);
+    setLoading(false);
+  }, []);
+
+  const setAuthenticatedUser = useCallback((nextUser: AuthUser) => {
+    authSeqRef.current += 1;
+    setUser(nextUser);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    setSessionExpiredHandler(clearSession);
+    return () => setSessionExpiredHandler(null);
+  }, [clearSession]);
+
   useEffect(() => {
     if (!hasSessionHintCookie()) {
       setLoading(false);
@@ -88,14 +110,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       clearSessionHintCookie();
+      clearAllBookingTokens();
       setUser(null);
       setLoading(false);
     }
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout, refresh }),
-    [user, loading, login, register, logout, refresh],
+    () => ({
+      user,
+      loading,
+      login,
+      register,
+      logout,
+      clearSession,
+      setAuthenticatedUser,
+      refresh,
+    }),
+    [user, loading, login, register, logout, clearSession, setAuthenticatedUser, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
