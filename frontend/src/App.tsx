@@ -1,17 +1,40 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { Layout } from './components/Layout';
+import { PageLoader } from './components/LoadingSkeleton';
 import { SmoothScroll } from './components/SmoothScroll';
 import { AuthProvider } from './context/AuthContext';
-import { AdminPage } from './pages/AdminPage';
-import { BookingsPage } from './pages/BookingsPage';
-import { BookPage } from './pages/BookPage';
-import { ConfirmationPage } from './pages/ConfirmationPage';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { RoomDetailPage } from './pages/RoomDetailPage';
-import { RoomsPage } from './pages/RoomsPage';
+
+const RoomsPage = lazy(() =>
+  import('./pages/RoomsPage').then((m) => ({ default: m.RoomsPage })),
+);
+const RoomDetailPage = lazy(() =>
+  import('./pages/RoomDetailPage').then((m) => ({ default: m.RoomDetailPage })),
+);
+const BookPage = lazy(() =>
+  import('./pages/BookPage').then((m) => ({ default: m.BookPage })),
+);
+const ConfirmationPage = lazy(() =>
+  import('./pages/ConfirmationPage').then((m) => ({ default: m.ConfirmationPage })),
+);
+const BookingsPage = lazy(() =>
+  import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage })),
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
+
+function LazyRoute({ children }: { children: JSX.Element }) {
+  return <Suspense fallback={<PageLoader label="Loading page" />}>{children}</Suspense>;
+}
 
 export default function App() {
   return (
@@ -22,14 +45,17 @@ export default function App() {
             <Routes>
               <Route element={<Layout />}>
                 <Route path="/" element={<HomePage />} />
-                <Route path="/rooms" element={<RoomsPage />} />
-                <Route path="/rooms/:id" element={<RoomDetailPage />} />
-                <Route path="/book" element={<BookPage />} />
-                <Route path="/confirmation/:referenceCode" element={<ConfirmationPage />} />
-                <Route path="/bookings" element={<BookingsPage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="*" element={<NotFoundPage />} />
+                <Route path="/rooms" element={<LazyRoute><RoomsPage /></LazyRoute>} />
+                <Route path="/rooms/:id" element={<LazyRoute><RoomDetailPage /></LazyRoute>} />
+                <Route path="/book" element={<LazyRoute><BookPage /></LazyRoute>} />
+                <Route
+                  path="/confirmation/:referenceCode"
+                  element={<LazyRoute><ConfirmationPage /></LazyRoute>}
+                />
+                <Route path="/bookings" element={<LazyRoute><BookingsPage /></LazyRoute>} />
+                <Route path="/login" element={<LazyRoute><LoginPage /></LazyRoute>} />
+                <Route path="/admin" element={<LazyRoute><AdminPage /></LazyRoute>} />
+                <Route path="*" element={<LazyRoute><NotFoundPage /></LazyRoute>} />
               </Route>
             </Routes>
           </SmoothScroll>
