@@ -80,8 +80,10 @@ export function SearchBar({
             type="date"
             min={today}
             value={checkIn}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'hero-search-error' : undefined}
             onChange={(e) => handleCheckInChange(e.target.value)}
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
           />
         </div>
 
@@ -90,7 +92,7 @@ export function SearchBar({
             htmlFor="hero-check-out"
             className="editorial-label mb-1 flex items-center gap-1.5"
           >
-            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} />
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" />
             Check-Out
           </label>
           <input
@@ -98,11 +100,13 @@ export function SearchBar({
             type="date"
             min={checkIn ? addDaysISO(checkIn, 1) : addDaysISO(today, 1)}
             value={checkOut}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'hero-search-error' : undefined}
             onChange={(e) => {
               setCheckOut(e.target.value);
               setError(null);
             }}
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
           />
         </div>
 
@@ -111,14 +115,14 @@ export function SearchBar({
             htmlFor="hero-guests"
             className="editorial-label mb-1 flex items-center gap-1.5"
           >
-            <Users className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} />
+            <Users className="h-3.5 w-3.5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" />
             Guests
           </label>
           <select
             id="hero-guests"
             value={guests}
             onChange={(e) => setGuests(Number(e.target.value))}
-            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
+            className="w-full min-w-0 border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
           >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <option key={n} value={n}>
@@ -133,12 +137,13 @@ export function SearchBar({
           className="inline-flex min-h-[56px] items-center justify-center gap-2.5 whitespace-nowrap bg-ocean px-6 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-porcelain transition-colors duration-300 hover:bg-terracotta lg:px-9"
         >
           Check Availability
-          <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+          <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
 
       {error && (
         <p
+          id="hero-search-error"
           role="alert"
           className="border-t border-cancelled-ink/20 bg-cancelled-bg px-5 py-2 text-xs font-medium text-cancelled-ink"
         >
