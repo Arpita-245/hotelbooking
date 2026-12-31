@@ -10,6 +10,10 @@ interface SearchBarProps {
   className?: string;
 }
 
+/**
+ * Architectural horizontal availability strip anchored to the lower hero edge.
+ * Uses crisp hairline limestone dividers instead of bulky pill card chrome.
+ */
 export function SearchBar({
   initialCheckIn,
   initialCheckOut,
@@ -35,7 +39,7 @@ export function SearchBar({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!checkIn || !checkOut) {
-      setError('Please select both check-in and check-out dates.');
+      setError('Select both check-in and check-out dates.');
       return;
     }
     if (checkIn < today) {
@@ -60,12 +64,15 @@ export function SearchBar({
       onSubmit={handleSubmit}
       noValidate
       aria-label="Check suite availability"
-      className={`rounded-sm border border-stoneborder bg-alabaster/95 p-4 shadow-floating backdrop-blur-md sm:p-5 ${className}`}
+      className={`border-t border-limestone bg-porcelain/95 backdrop-blur-md ${className}`}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_1fr_0.75fr_auto] md:items-end">
-        <div>
-          <label htmlFor="hero-check-in" className="editorial-label flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5 text-brass" />
+      <div className="grid grid-cols-1 divide-y divide-limestone md:grid-cols-[1fr_1fr_0.75fr_auto] md:divide-x md:divide-y-0">
+        <div className="px-5 py-4 sm:px-6">
+          <label
+            htmlFor="hero-check-in"
+            className="editorial-label mb-1 flex items-center gap-1.5"
+          >
+            <CalendarDays className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.6} />
             Check-In
           </label>
           <input
@@ -74,13 +81,16 @@ export function SearchBar({
             min={today}
             value={checkIn}
             onChange={(e) => handleCheckInChange(e.target.value)}
-            className="editorial-input tabular-nums"
+            className="w-full border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
           />
         </div>
 
-        <div>
-          <label htmlFor="hero-check-out" className="editorial-label flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5 text-brass" />
+        <div className="px-5 py-4 sm:px-6">
+          <label
+            htmlFor="hero-check-out"
+            className="editorial-label mb-1 flex items-center gap-1.5"
+          >
+            <CalendarDays className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.6} />
             Check-Out
           </label>
           <input
@@ -92,20 +102,23 @@ export function SearchBar({
               setCheckOut(e.target.value);
               setError(null);
             }}
-            className="editorial-input tabular-nums"
+            className="w-full border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
           />
         </div>
 
-        <div>
-          <label htmlFor="hero-guests" className="editorial-label flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-brass" />
+        <div className="px-5 py-4 sm:px-6">
+          <label
+            htmlFor="hero-guests"
+            className="editorial-label mb-1 flex items-center gap-1.5"
+          >
+            <Users className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.6} />
             Guests
           </label>
           <select
             id="hero-guests"
             value={guests}
             onChange={(e) => setGuests(Number(e.target.value))}
-            className="editorial-input tabular-nums"
+            className="w-full border-0 bg-transparent p-0 text-sm font-medium text-ocean tabular-nums focus:outline-none focus:ring-0"
           >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <option key={n} value={n}>
@@ -117,15 +130,18 @@ export function SearchBar({
 
         <button
           type="submit"
-          className="btn-primary h-[42px] whitespace-nowrap px-7"
+          className="inline-flex min-h-[60px] items-center justify-center gap-3 whitespace-nowrap bg-ocean px-8 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-porcelain transition-colors duration-300 hover:bg-terracotta md:px-10"
         >
           Check Availability
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-xs font-medium text-cancelled-ink">
+        <p
+          role="alert"
+          className="border-t border-cancelled-ink/20 bg-cancelled-bg px-6 py-2.5 text-xs font-medium text-cancelled-ink"
+        >
           {error}
         </p>
       )}
