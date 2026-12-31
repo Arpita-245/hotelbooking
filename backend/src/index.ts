@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { closePool, pingDatabase } from './db/pool';
+import { closeAllEventClients } from './modules/events/events.hub';
 
 async function startServer(): Promise<void> {
   await pingDatabase();
@@ -40,7 +41,9 @@ async function startServer(): Promise<void> {
         process.exit(1);
       }
     });
+    closeAllEventClients();
     server.closeIdleConnections?.();
+    server.closeAllConnections?.();
   };
 
   server.on('error', (err) => {
