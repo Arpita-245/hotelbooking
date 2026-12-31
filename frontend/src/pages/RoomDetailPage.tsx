@@ -133,7 +133,7 @@ export function RoomDetailPage() {
           <RoomImage
             src={room.imageUrl}
             alt={`${room.name} interior view`}
-            aspectClassName="aspect-[16/9] max-h-[620px] w-full"
+            aspectClassName="aspect-[16/9] max-h-[58vh] w-full"
             eager
             highPriority
           />
@@ -166,7 +166,7 @@ export function RoomDetailPage() {
                   <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
                     Nightly Rate
                   </dt>
-                  <dd className="mt-1 font-serif text-2xl leading-none text-ocean tabular-nums">
+                  <dd className="mt-1 font-serif text-2xl leading-none text-ocean lining-nums tabular-nums">
                     {formatCurrencyExact(room.pricePerNight)}
                   </dd>
                 </div>
@@ -247,7 +247,7 @@ export function RoomDetailPage() {
             <div className="border border-limestone bg-chalk p-7 shadow-card sm:p-9">
               <div className="flex items-baseline justify-between border-b border-limestone pb-5">
                 <div>
-                  <span className="font-serif text-4xl text-ocean tabular-nums">
+                  <span className="font-serif text-4xl text-ocean lining-nums tabular-nums">
                     {formatCurrencyExact(room.pricePerNight)}
                   </span>
                   <span className="ml-2 text-[10px] uppercase tracking-[0.2em] text-slateink">
@@ -326,7 +326,7 @@ export function RoomDetailPage() {
                       <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
                         Estimated Total
                       </span>
-                      <span className="font-serif text-3xl text-ocean tabular-nums">
+                      <span className="font-serif text-3xl text-ocean lining-nums tabular-nums">
                         {formatCurrencyExact(estimate)}
                       </span>
                     </div>
