@@ -45,6 +45,9 @@ export function BookingForm({
   const { user } = useAuth();
   const today = todayISO();
 
+  const requestedRoomMissing = Boolean(
+    initialRoomId && !rooms.some((r) => r.id === initialRoomId),
+  );
   const defaultRoomId =
     initialRoomId && rooms.some((r) => r.id === initialRoomId)
       ? initialRoomId
@@ -75,6 +78,7 @@ export function BookingForm({
 
   const [bookedRanges, setBookedRanges] = useState<BookedRange[]>([]);
   const [loadingRanges, setLoadingRanges] = useState(false);
+  const [rangesError, setRangesError] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<{ code: string; message: string } | null>(null);
@@ -105,6 +109,7 @@ export function BookingForm({
     }
     const controller = new AbortController();
     setLoadingRanges(true);
+    setRangesError(false);
     api
       .getRoomById(selectedRoom.id, controller.signal)
       .then((res) => {
@@ -115,6 +120,7 @@ export function BookingForm({
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setBookedRanges([]);
+        setRangesError(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingRanges(false);
@@ -314,6 +320,16 @@ export function BookingForm({
               {getFieldError('roomId') && (
                 <p id="booking-room-error" className="mt-1.5 text-xs text-cancelled-ink">
                   {getFieldError('roomId')}
+                </p>
+              )}
+              {requestedRoomMissing && (
+                <p role="status" className="mt-1.5 text-xs text-terracotta-text">
+                  The requested residence is currently unavailable; please confirm your preferred suite above.
+                </p>
+              )}
+              {rangesError && (
+                <p role="status" className="mt-1.5 text-xs text-slateink">
+                  Live occupied-date preview could not load. Final availability is verified atomically on submit.
                 </p>
               )}
             </div>
