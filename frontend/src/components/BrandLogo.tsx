@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef } from 'react';
 import gsap from 'gsap';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 export type BrandLogoTone = 'white' | 'charcoal' | 'ivory';
 export type BrandLogoVariant = 'full' | 'monogram';
@@ -13,6 +14,8 @@ interface BrandLogoProps {
   compact?: boolean;
   /** Disable GSAP mount entrance (e.g. inside mobile drawer or repeated lists) */
   animateEntrance?: boolean;
+  /** When true, parent GSAP timeline owns `style.color` exclusively (zero inline React/CSS collision) */
+  managedColor?: boolean;
   /** Optional explicit Tailwind sizing classes overriding defaults */
   sizeClassName?: string;
   className?: string;
@@ -29,9 +32,8 @@ const MONOGRAM_SRC = '/images/brand/aurelia-monogram.png';
 
 /**
  * Renders the genuine Aurelia Grand Hotel transparent PNG logo or compact monogram
- * through a CSS alpha mask using `currentColor`. No rectangular background, border,
- * or container wraps the mark. Color can be animated smoothly by GSAP via the
- * forwarded ref (for exact synchronization with header scroll transforms).
+ * through a CSS alpha mask using `currentColor`. Hover transitions live on an outer
+ * wrapper so GSAP entrance transforms on `maskRef` never fight CSS transitions.
  */
 export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function BrandLogo(
   {
@@ -39,18 +41,19 @@ export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function Br
     variant = 'full',
     compact = false,
     animateEntrance = false,
+    managedColor = false,
     sizeClassName,
     className = '',
   },
   forwardedRef,
 ) {
   const maskRef = useRef<HTMLSpanElement>(null);
+  const prefersReduced = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (!animateEntrance) return;
+    if (!animateEntrance || prefersReduced) return;
     const target = maskRef.current;
     if (!target) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -69,7 +72,7 @@ export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function Br
     }, target);
 
     return () => ctx.revert();
-  }, [animateEntrance]);
+  }, [animateEntrance, prefersReduced]);
 
   const isMonogram = variant === 'monogram';
   const maskUrl = `url("${isMonogram ? MONOGRAM_SRC : FULL_LOGO_SRC}")`;
@@ -78,28 +81,32 @@ export const BrandLogo = forwardRef<HTMLSpanElement, BrandLogoProps>(function Br
   const defaultSize = isMonogram
     ? 'h-[32px] lg:h-[40px]'
     : compact
-      ? 'h-[30px] lg:h-[40px]'
+      ? 'h-[30px] lg:h-[38px]'
       : 'h-[32px] lg:h-[44px]';
 
   return (
     <span
       ref={forwardedRef}
-      style={{ color: TONE_HEX[tone] }}
-      className={`group/logo inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${className}`}
+      style={managedColor ? undefined : { color: TONE_HEX[tone] }}
+      className={`group/logo inline-flex shrink-0 items-center select-none bg-transparent border-0 p-0 ${
+        managedColor ? '' : 'transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+      } ${className}`}
     >
-      <span
-        ref={maskRef}
-        role="img"
-        aria-label={isMonogram ? 'Aurelia Grand monogram' : 'Aurelia Grand Hotel'}
-        style={{
-          aspectRatio,
-          WebkitMaskImage: maskUrl,
-          maskImage: maskUrl,
-        }}
-        className={`brand-mark shrink-0 ${
-          isMonogram ? 'brand-mark-center' : ''
-        } ${sizeClassName ?? defaultSize} transition-[transform,opacity,height] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-80`}
-      />
+      <span className="inline-flex shrink-0 items-center transition-[transform,opacity] duration-300 ease-out group-hover/logo:scale-[1.025] group-hover/logo:opacity-80">
+        <span
+          ref={maskRef}
+          role="img"
+          aria-label={isMonogram ? 'Aurelia Grand monogram' : 'Aurelia Grand Hotel'}
+          style={{
+            aspectRatio,
+            WebkitMaskImage: maskUrl,
+            maskImage: maskUrl,
+          }}
+          className={`brand-mark shrink-0 ${
+            isMonogram ? 'brand-mark-center' : ''
+          } ${sizeClassName ?? defaultSize}`}
+        />
+      </span>
     </span>
   );
 });
