@@ -16,9 +16,12 @@ const connectionString =
 
 export const pool = new Pool({
   connectionString,
-  max: 20,
+  max: env.PG_POOL_MAX,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
+  statement_timeout: 10_000,
+  query_timeout: 12_000,
+  keepAlive: true,
 });
 
 pool.on('error', (err) => {
