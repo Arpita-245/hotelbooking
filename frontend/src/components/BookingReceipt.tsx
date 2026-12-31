@@ -39,11 +39,11 @@ export function BookingReceipt({
   return (
     <article className="print-receipt folio-paper overflow-hidden border border-limestone shadow-editorial">
       {/* Top Ocean Architectural Band */}
-      <div className="flex flex-col gap-5 bg-ocean px-6 py-7 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-9">
+      <div className="flex flex-col gap-4 bg-ocean px-5 py-6 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
         <BrandLogo tone="ivory" sizeClassName="h-[32px] sm:h-[40px]" />
         <div className="flex flex-wrap items-center gap-4 sm:justify-end">
           <div className="sm:text-right">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-sand/90">
+            <p className="text-[11px] uppercase tracking-[0.18em] text-sand/90">
               Official Reservation Folio
             </p>
             <p className="mt-1 text-xs text-porcelain/75 tabular-nums">
@@ -54,18 +54,18 @@ export function BookingReceipt({
       </div>
 
       {/* Reference Strip */}
-      <div className="flex flex-col gap-4 border-b border-dashed border-bronze/60 bg-chalk px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-9">
-        <div>
+      <div className="flex flex-col gap-4 border-b border-dashed border-bronze/60 bg-chalk px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
+        <div className="min-w-0">
           <p className="editorial-eyebrow">Reference Code</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <h2 className="font-mono text-2xl font-medium tracking-[0.12em] text-ocean lining-nums tabular-nums sm:text-3xl">
+            <h2 className="break-all font-mono text-lg font-medium tracking-[0.06em] text-ocean lining-nums tabular-nums sm:text-2xl sm:tracking-[0.1em] lg:text-3xl">
               {booking.referenceCode}
             </h2>
             <button
               type="button"
               onClick={() => void handleCopy()}
               aria-label="Copy reservation reference code"
-              className="no-print inline-flex items-center gap-1.5 border border-limestone bg-porcelain px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
+              className="no-print inline-flex items-center gap-1.5 border border-limestone bg-porcelain px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
             >
               {copied ? (
                 <>
@@ -86,7 +86,7 @@ export function BookingReceipt({
       </div>
 
       {/* Folio Body */}
-      <div className="grid grid-cols-1 gap-8 p-6 sm:p-9 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-7 p-5 sm:p-7 lg:grid-cols-12 lg:p-8">
         <div className="lg:col-span-5">
           <RoomImage
             src={booking.roomImageUrl}
@@ -108,19 +108,19 @@ export function BookingReceipt({
         <div className="space-y-6 lg:col-span-7">
           <dl className="grid grid-cols-1 gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
             <div className="border-b border-limestone/80 pb-3">
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Primary Guest
               </dt>
               <dd className="mt-1 font-medium text-ocean">{booking.customerName}</dd>
             </div>
             <div className="border-b border-limestone/80 pb-3">
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Confirmation Email
               </dt>
               <dd className="mt-1 break-all text-ocean">{booking.customerEmail}</dd>
             </div>
             <div className="border-b border-limestone/80 pb-3">
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Check-In
               </dt>
               <dd className="mt-1 font-medium text-ocean tabular-nums">
@@ -129,7 +129,7 @@ export function BookingReceipt({
               <dd className="text-xs text-slateink">From 3:00 PM</dd>
             </div>
             <div className="border-b border-limestone/80 pb-3">
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Check-Out
               </dt>
               <dd className="mt-1 font-medium text-ocean tabular-nums">
@@ -138,7 +138,7 @@ export function BookingReceipt({
               <dd className="text-xs text-slateink">Until 11:00 AM</dd>
             </div>
             <div>
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Guests
               </dt>
               <dd className="mt-1 font-medium text-ocean tabular-nums">
@@ -146,7 +146,7 @@ export function BookingReceipt({
               </dd>
             </div>
             <div>
-              <dt className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Nightly Rate Snapshot
               </dt>
               <dd className="mt-1 font-medium text-ocean tabular-nums">
@@ -157,7 +157,7 @@ export function BookingReceipt({
 
           {booking.specialRequests && (
             <div className="border-l-2 border-bronze bg-porcelain px-4 py-3 text-sm">
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slateink">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
                 Special Requests
               </p>
               <p className="mt-1 text-ocean">{booking.specialRequests}</p>
@@ -174,11 +174,11 @@ export function BookingReceipt({
               <span className="tabular-nums">{formatCurrencyExact(booking.totalAmount)}</span>
             </div>
             <div className="mt-3 flex items-baseline justify-between gap-4">
-              <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-ocean">
+              <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-ocean">
                 {booking.status === 'cancelled' ? 'Original Stay Total' : 'Total Stay Amount'}
               </span>
               <span
-                className={`font-serif text-4xl lining-nums tabular-nums ${
+                className={`font-serif text-3xl lining-nums tabular-nums sm:text-4xl ${
                   booking.status === 'cancelled' ? 'text-slateink line-through' : 'text-ocean'
                 }`}
               >
