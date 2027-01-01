@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth';
-import { authRateLimiter } from '../../middleware/rateLimit';
+import { authRateLimiter, refreshRateLimiter } from '../../middleware/rateLimit';
 import { asyncHandler, validateBody } from '../../middleware/validate';
 import * as authController from './auth.controller';
 import {
@@ -14,7 +14,7 @@ export const authRouter = Router();
 
 authRouter.post('/register', authRateLimiter, validateBody(registerSchema), asyncHandler(authController.register));
 authRouter.post('/login', authRateLimiter, validateBody(loginSchema), asyncHandler(authController.login));
-authRouter.post('/refresh', authRateLimiter, asyncHandler(authController.refresh));
+authRouter.post('/refresh', refreshRateLimiter, asyncHandler(authController.refresh));
 authRouter.post('/logout', asyncHandler(authController.logout));
 authRouter.post('/logout-all', requireAuth, asyncHandler(authController.logoutAll));
 authRouter.get('/me', requireAuth, asyncHandler(authController.me));
