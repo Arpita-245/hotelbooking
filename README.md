@@ -3,7 +3,7 @@
 **Repository:** [https://github.com/Arpita-245/hotelbooking](https://github.com/Arpita-245/hotelbooking)  
 **Deployment:** Local setup only (no external deployment URL yet — see [Deployment Notes](#deployment-notes)).
 
-A full-stack hotel reservation and inventory management application built with **React**, **TypeScript**, **Node.js / Express**, and **PostgreSQL 16**. Designed around strict database-level double-booking prevention, server-side pricing integrity, zero-PII public endpoints, and an editorial luxury hospitality UI.
+A full-stack hotel reservation and inventory management application built with **React**, **TypeScript**, **Node.js / Express**, and **PostgreSQL 16**. Designed around strict database-level double-booking prevention, server-side pricing integrity, zero-PII public endpoints, and a coastal luxury hospitality UI.
 
 ---
 
@@ -26,7 +26,7 @@ A full-stack hotel reservation and inventory management application built with *
 - ✅ Human-readable booking reference codes (`AGH-YYYY-XXXXXX`) + case-insensitive guest lookup
 - ✅ Role-based authentication (`HttpOnly` JWT cookie + Bearer fallback) & scoped guest `X-Booking-Token` receipts
 - ✅ Admin KPI dashboard (`GET /api/admin/stats`) + room inventory CRUD with safe `ON DELETE RESTRICT` handling
-- ✅ Isolated Vitest + Supertest integration test suite (`23/23` passing against `hotel_booking_test`)
+- ✅ Isolated Vitest + Supertest integration test suite (`24/24` passing against `hotel_booking_test`)
 - ✅ Versioned additive PostgreSQL migrations (`001_initial_schema.sql`, `002_phase7_engineering.sql`) preserving existing data
 - ✅ Full auth lifecycle: `15m` access JWT + rotating `7d` SHA-256 refresh sessions (`refresh_sessions`), revocation, `/profile`, password change, and `logout-all`
 - ✅ Complete booking lifecycle: `confirmed` → `checked_in` → `checked_out` / `cancelled`, transactional modification, and `EXCLUDE USING gist` overlap blocking for both `confirmed` and `checked_in`
@@ -142,7 +142,7 @@ Edit `backend/.env` and replace placeholder secrets before starting:
 ```bash
 cd backend
 npm install
-npm run db:setup   # Runs database/schema.sql, database/seed.sql, and seeds admin from .env
+npm run db:setup   # Runs database/migrations/, database/seed.sql, and seeds admin from .env
 cd ..
 
 # Optional: run rolled-back SQL constraint proof (verifies SQLSTATE 23P01, [) ranges, triggers)
@@ -247,7 +247,7 @@ All responses use camelCase JSON envelopes:
 To protect customer PII, `GET /api/bookings` and `/admin` require an authenticated administrator session:
 1. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your local `backend/.env` (never committed to Git).
 2. Run `npm run db:setup` inside `backend/` to upsert that administrator account with `bcryptjs` (cost 12).
-3. Open `http://localhost:5173/login`, sign in with those credentials, and you will be redirected to `/admin` (showing KPIs, all saved bookings with ID/guest/room/dates/total/status, search & filters, cancellation, and room inventory CRUD).
+3. Open `http://localhost:5173/staff/login`, sign in with those credentials, and you will be redirected to `/admin` (showing KPIs, all saved bookings with ID/guest/room/dates/total/status, search & filters, check-in/check-out, CSV export, customer directory, audit logs, and room inventory CRUD).
 
 ---
 
@@ -260,19 +260,22 @@ To protect customer PII, `GET /api/bookings` and `/admin` require an authenticat
 | Room Detail & Occupied Ranges | ![Room Detail](docs/screenshots/03-room-detail.png) |
 | Booking Form & Live Estimate | ![Booking Form](docs/screenshots/04-booking-form.png) |
 | Confirmed Reservation Folio (`/confirmation/:ref`) | ![Confirmed Reservation Folio](docs/screenshots/05-confirmation.png) |
-| Protected Staff Console Gate (`/admin`) | ![Protected Admin Gate](docs/screenshots/06-admin-management.png) |
-| Home (Mobile `390×844`) | ![Home Mobile](docs/screenshots/07-home-mobile.png) |
+| Protected Staff Console (`/admin`) | ![Staff Portal Dashboard](docs/screenshots/06-admin-management.png) |
+| Home (Mobile `500×900` headless viewport) | ![Home Mobile](docs/screenshots/07-home-mobile.png) |
 | Flush Header + Center Capsule & 3-Up Residences | ![Scrolled Header Capsule](docs/screenshots/08-scrolled-capsule.png) |
+| My Stays (Redesigned Two-Column Guest Portal) | ![My Stays](docs/screenshots/09-my-stays.png) |
+| Guest Sign In & Create Account (`/login`) | ![Guest Login](docs/screenshots/10-guest-login.png) |
+| Dedicated Staff Portal Login (`/staff/login`) | ![Staff Login](docs/screenshots/11-staff-login.png) |
 
 ---
 
 ## How to Explain This Project in an Interview
 
-1. **Atomic double-booking prevention:** Explain how `EXCLUDE USING gist` with half-open `daterange(..., '[)')` and `WHERE (status = 'confirmed')` eliminates race conditions at the PostgreSQL layer—allowing same-day turnover and instant rebooking on cancellation—while mapping SQLSTATE `23P01` to `409 BOOKING_CONFLICT`.
+1. **Atomic double-booking prevention:** Explain how `EXCLUDE USING gist` with half-open `daterange(..., '[)')` and `WHERE (status IN ('confirmed', 'checked_in'))` eliminates race conditions at the PostgreSQL layer—allowing same-day turnover and instant rebooking on cancellation or check-out—while mapping SQLSTATE `23P01` to `409 BOOKING_CONFLICT`.
 2. **Defense-in-depth pricing & validation:** Walk through how Zod blocks bad calendar dates, INT4 overflow, and boolean coercion at the boundary, while the booking transaction reads `rooms.price_per_night` directly from PostgreSQL and snapshots it with integer-cent math—never trusting client totals.
 3. **Practical privacy & authorization:** Describe why public endpoints expose zero PII, why anonymous guests receive a scoped `X-Booking-Token` for receipt/cancel actions, and why account ownership matches `user_id` strictly rather than email strings to stop unverified email takeover.
 4. **Clean relational modeling:** Highlight `ON DELETE RESTRICT` on `rooms` (preserving booking history via soft availability toggles), the stored generated `nights` column, and `updated_at` triggers keeping timestamps consistent.
-5. **Test discipline:** Point to `backend/tests/api.test.ts`—23 real-PostgreSQL integration tests covering the 5-way `Promise.all` concurrency race, back-to-back stays, refresh token rotation & revocation, profile/password change, transactional modification, check-in overlap blocking / check-out release, CSV formula neutralization, RBAC/takeover regressions, OpenAPI JSON, and a safety guard preventing accidental truncation of non-test DBs.
+5. **Test discipline:** Point to `backend/tests/api.test.ts`—24 real-PostgreSQL integration tests covering the 5-way `Promise.all` concurrency race, back-to-back stays, refresh token rotation & revocation, profile/password change, transactional modification, check-in overlap blocking / check-out release, CSV formula neutralization, RBAC/takeover regressions, missing-`sid` JWT rejection, audit trail assertions, OpenAPI JSON, and a safety guard preventing accidental truncation of non-test DBs.
 
 ---
 
