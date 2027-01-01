@@ -4,30 +4,43 @@ export default {
   theme: {
     extend: {
       colors: {
-        porcelain: '#F7F6F2',
-        chalk: '#FDFCF9',
-        limestone: '#E3DFD5',
-        sand: '#E9E2D5',
+        porcelain: '#F6F9FB',
+        chalk: '#FFFFFF',
+        mist: '#EAF2F5',
+        limestone: '#DCE5EB',
+        sand: '#EAF2F5',
         ocean: {
-          DEFAULT: '#0E2433',
-          deep: '#091A25',
+          DEFAULT: '#0B1F33',
+          deep: '#061524',
+          surface: '#102A44',
         },
-        aegean: '#1D4257',
-        bark: '#2B2623',
-        slateink: '#58514A',
+        teal: {
+          DEFAULT: '#126A70',
+          dark: '#0E555A',
+          text: '#0E5B60',
+          soft: '#E6F3F3',
+        },
+        champagne: {
+          DEFAULT: '#C6A875',
+          text: '#7A5E2F',
+          soft: '#F7F2E7',
+        },
+        aegean: '#16455B',
+        bark: '#0F172A',
+        slateink: '#475569',
         terracotta: {
-          DEFAULT: '#A3573B',
-          text: '#86432B',
-          soft: '#F4EBE6',
+          DEFAULT: '#126A70',
+          text: '#0E5B60',
+          soft: '#E6F3F3',
         },
-        bronze: '#9C8566',
+        bronze: '#8EA0B2',
         confirmed: {
-          ink: '#174E3A',
-          bg: '#E4EFEA',
+          ink: '#0F6B4E',
+          bg: '#E6F6EF',
         },
         cancelled: {
-          ink: '#7F2331',
-          bg: '#F5E6E8',
+          ink: '#9B1C31',
+          bg: '#FCECEF',
         },
       },
       fontFamily: {
@@ -35,10 +48,15 @@ export default {
         sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
       },
       boxShadow: {
-        editorial: '0 28px 70px -28px rgba(14, 36, 51, 0.16)',
-        card: '0 10px 34px -20px rgba(14, 36, 51, 0.12)',
-        floating: '0 20px 55px -20px rgba(14, 36, 51, 0.24)',
-        capsule: '0 14px 40px -18px rgba(14, 36, 51, 0.22)',
+        editorial: '0 28px 70px -24px rgba(11, 31, 51, 0.18)',
+        card: '0 10px 30px -12px rgba(11, 31, 51, 0.08), 0 2px 8px -2px rgba(11, 31, 51, 0.04)',
+        'card-hover': '0 22px 48px -16px rgba(11, 31, 51, 0.16), 0 6px 16px -4px rgba(18, 106, 112, 0.08)',
+        floating: '0 22px 55px -16px rgba(11, 31, 51, 0.24)',
+        capsule: '0 10px 30px -14px rgba(11, 31, 51, 0.16)',
+      },
+      borderRadius: {
+        card: '20px',
+        panel: '22px',
       },
       keyframes: {
         'fade-in': {
