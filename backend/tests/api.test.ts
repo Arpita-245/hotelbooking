@@ -324,8 +324,9 @@ describe('Aurelia Grand Hotel API integration suite', () => {
     process.env.NODE_ENV = 'test';
     process.env.TEST_DATABASE_URL = safeTestUrl;
     if (process.env.DATABASE_URL === safeTestUrl) {
-      delete process.env.DATABASE_URL;
+      throw new Error('Use a dedicated TEST_DATABASE_URL distinct from DATABASE_URL.');
     }
+    process.env.DATABASE_URL ??= 'postgresql://localhost:1/unused';
     process.env.FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? TEST_ORIGIN;
     process.env.ADMIN_EMAIL = ADMIN_EMAIL;
     process.env.ADMIN_PASSWORD = ADMIN_PASSWORD;
@@ -1497,9 +1498,38 @@ describe('Aurelia Grand Hotel API integration suite', () => {
       expect(afterLogout.status).toBe(401);
     });
 
+
+    it.each([[-1, 1, 400], [0, 31, 400], [0, 30, 200]])(
+      'validates room search from day %i to day %i with HTTP %i', async (start, end, status) => {
+        await request(app).get('/api/rooms')
+          .query({ checkIn: futureDate(start), checkOut: futureDate(end) }).expect(status);
+      },
+    );
+
+    it('rejects early check-in and leaves the reservation confirmed', async () => {
+      const { body } = await createConfirmedBooking();
+      await request(app).patch(`/api/bookings/${body.data.referenceCode}/check-in`)
+        .set('Authorization', `Bearer ${adminToken}`).expect(409);
+      const result = await testPool.query('SELECT status FROM bookings WHERE id = $1', [body.data.id]);
+      expect(result.rows[0].status).toBe('confirmed');
+    });
+
+    it.each(['edit', 'check-in'])('rejects expired stay %s', async (action) => {
+      const { body } = await createConfirmedBooking();
+      await testPool.query('UPDATE bookings SET check_in_date=$1, check_out_date=$2 WHERE id=$3',
+        [pastDate(3), futureDate(0), body.data.id]);
+      const url = `/api/bookings/${body.data.referenceCode}`;
+      if (action === 'edit') {
+        await request(app).patch(url).set('Authorization', `Bearer ${adminToken}`)
+          .send({ guests: 1 }).expect(400);
+        return;
+      }
+      await request(app).patch(url + '/check-in').set('Authorization', `Bearer ${adminToken}`).expect(409);
+    });
+
     it('supports booking modification, check-in overlap blocking, check-out date release, and guards invalid transitions', async () => {
-      const checkIn = futureDate(10);
-      const checkOut = futureDate(12);
+      const checkIn = futureDate(0);
+      const checkOut = futureDate(2);
       const created = await createConfirmedBooking({
         roomId: rooms.deluxeId,
         checkInDate: checkIn,
@@ -1522,8 +1552,8 @@ describe('Aurelia Grand Hotel API integration suite', () => {
         .patch(`/api/bookings/${ref}`)
         .set('X-Booking-Token', bToken)
         .send({
-          checkInDate: futureDate(10),
-          checkOutDate: futureDate(14),
+          checkInDate: futureDate(0),
+          checkOutDate: futureDate(4),
           specialRequests: 'Late arrival 8 PM',
         });
       expect(modified.status).toBe(200);
@@ -1541,8 +1571,8 @@ describe('Aurelia Grand Hotel API integration suite', () => {
       // Overlapping booking MUST be blocked while status = checked_in
       const blockedOverlap = await createConfirmedBooking({
         roomId: rooms.deluxeId,
-        checkInDate: futureDate(11),
-        checkOutDate: futureDate(13),
+        checkInDate: futureDate(1),
+        checkOutDate: futureDate(3),
       });
       expect(blockedOverlap.status).toBe(409);
       expect((blockedOverlap.body as ErrorEnvelope).error.code).toBe('BOOKING_CONFLICT');
@@ -1563,8 +1593,8 @@ describe('Aurelia Grand Hotel API integration suite', () => {
 
       const rebooked = await createConfirmedBooking({
         roomId: rooms.deluxeId,
-        checkInDate: futureDate(11),
-        checkOutDate: futureDate(13),
+        checkInDate: futureDate(1),
+        checkOutDate: futureDate(3),
       });
       expect(rebooked.status).toBe(201);
     });
