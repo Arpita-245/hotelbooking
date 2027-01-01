@@ -20,10 +20,6 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/01-home-desktop.png" alt="Aurelia Grand Hotel homepage preview" width="100%" />
-</p>
-
-<p align="center">
   <a href="#key-features">Features</a> &middot;
   <a href="#technology-stack">Tech Stack</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
@@ -207,53 +203,33 @@ See [docs/DATABASE.md](docs/DATABASE.md) for full column definitions, constraint
 
 ## Screenshots
 
-<details>
-<summary><strong>Guest Experience</strong> (Scrolled Header, Rooms, Details, Booking Form, Receipt, My Stays)</summary>
-
-| Scrolled Header Capsule and Residences | Filtered Room Listings |
+| Homepage (Desktop) | Scrolled Header Capsule and Residences |
 |---|---|
-| ![Scrolled Header Capsule](docs/screenshots/08-scrolled-capsule.png) | ![Room Listings](docs/screenshots/02-rooms-filtered.png) |
+| ![Homepage](docs/screenshots/01-home-desktop.png) | ![Scrolled Header Capsule](docs/screenshots/08-scrolled-capsule.png) |
 
-| Room Details and Availability | Booking Form and Live Estimate |
+| Filtered Room Listings | Room Details and Availability |
 |---|---|
-| ![Room Details](docs/screenshots/03-room-detail.png) | ![Booking Form](docs/screenshots/04-booking-form.png) |
+| ![Room Listings](docs/screenshots/02-rooms-filtered.png) | ![Room Details](docs/screenshots/03-room-detail.png) |
 
-| Confirmation Receipt | My Stays Portal |
+| Booking Form and Live Estimate | Confirmation Receipt |
 |---|---|
-| ![Confirmation Receipt](docs/screenshots/05-confirmation.png) | ![My Stays](docs/screenshots/09-my-stays.png) |
+| ![Booking Form](docs/screenshots/04-booking-form.png) | ![Confirmation Receipt](docs/screenshots/05-confirmation.png) |
 
-</details>
-
-<details>
-<summary><strong>Authentication Portals</strong> (Guest Sign In and Staff Portal)</summary>
-
-| Guest Sign In and Registration | Staff Portal Login |
+| My Stays Portal | Guest Sign In and Registration |
 |---|---|
-| ![Guest Login](docs/screenshots/10-guest-login.png) | ![Staff Login](docs/screenshots/11-staff-login.png) |
+| ![My Stays](docs/screenshots/09-my-stays.png) | ![Guest Login](docs/screenshots/10-guest-login.png) |
 
-</details>
-
-<details>
-<summary><strong>Admin Dashboard</strong> (Overview, Room Management, Booking Management)</summary>
-
-| Admin Dashboard Overview |
-|---|
-| ![Admin Dashboard](docs/screenshots/06-admin-management.png) |
+| Staff Portal Login | Admin Dashboard Overview |
+|---|---|
+| ![Staff Login](docs/screenshots/11-staff-login.png) | ![Admin Dashboard](docs/screenshots/06-admin-management.png) |
 
 | Room Management | Booking Management |
 |---|---|
 | ![Room Management](docs/screenshots/12-admin-rooms.png) | ![Booking Management](docs/screenshots/13-admin-bookings.png) |
 
-</details>
-
-<details>
-<summary><strong>Mobile Interface</strong> (`390x844`)</summary>
-
-<p align="center">
-  <img src="docs/screenshots/07-home-mobile.png" alt="Mobile homepage at 390x844" width="280" />
-</p>
-
-</details>
+| Mobile Interface (`390x844`) |
+| :---: |
+| <img src="docs/screenshots/07-home-mobile.png" alt="Mobile homepage at 390x844" width="280" /> |
 
 ---
 
