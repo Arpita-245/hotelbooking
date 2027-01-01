@@ -124,7 +124,11 @@ export function RoomDetailPage() {
           <ErrorBanner
             title="Residence not found"
             message={error ?? 'This accommodation could not be located.'}
-            onRetry={() => setReloadKey((k) => k + 1)}
+            onRetry={
+              Number.isInteger(numericId) && numericId > 0
+                ? () => setReloadKey((k) => k + 1)
+                : undefined
+            }
           />
         </div>
       </div>
@@ -156,7 +160,7 @@ export function RoomDetailPage() {
           <RoomImage
             src={room.imageUrl}
             alt={`${room.name} interior view`}
-            aspectClassName="aspect-[16/10] sm:aspect-[16/9] max-h-[44vh] min-h-[240px] w-full"
+            aspectClassName="aspect-[16/10] sm:aspect-[16/9] max-h-[540px] min-h-[240px] w-full"
             eager
             highPriority
           />
