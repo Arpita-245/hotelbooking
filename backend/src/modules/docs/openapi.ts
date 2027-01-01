@@ -454,15 +454,15 @@ export const openApiSpec = {
       get: {
         tags: ['Rooms'],
         summary: 'List rooms with filters & live date availability (zero PII)',
-        description: 'When specifying `checkIn`, `checkOut` is also required (and vice versa).',
+        description: 'When specifying `checkIn`, `checkOut` is also required (and vice versa). `checkIn` must be UTC today or later, and stays cannot exceed 30 nights.',
         parameters: [
           { name: 'roomType', in: 'query', schema: { type: 'string', enum: ['Single', 'Double', 'Deluxe', 'Suite', 'Family'] } },
           { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0, maximum: 99999999.99 } },
           { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0, maximum: 99999999.99 } },
           { name: 'guests', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 12 } },
           { name: 'search', in: 'query', schema: { type: 'string', maxLength: 100 } },
-          { name: 'checkIn', in: 'query', schema: { type: 'string', format: 'date' } },
-          { name: 'checkOut', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'checkIn', in: 'query', schema: { type: 'string', format: 'date' }, description: 'UTC today or later.' },
+          { name: 'checkOut', in: 'query', schema: { type: 'string', format: 'date' }, description: 'After `checkIn`; maximum 30 nights.' },
           { name: 'includeUnavailable', in: 'query', schema: { type: 'string', enum: ['true', 'false'] }, description: 'Admin only' },
         ],
         responses: {
@@ -599,6 +599,7 @@ export const openApiSpec = {
       patch: {
         tags: ['Bookings'],
         summary: 'Modify a confirmed booking inside a PostgreSQL transaction',
+        description: 'Resulting `checkInDate` (whether updated or unchanged) must be UTC today or later; stays cannot exceed 30 nights.',
         security: [{ cookieAuth: [] }, { bearerAuth: [] }, { bookingToken: [] }],
         parameters: [{ name: 'idOrRef', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ModifyBookingRequest' } } } },
@@ -616,7 +617,8 @@ export const openApiSpec = {
     '/api/bookings/{idOrRef}/check-in': {
       patch: {
         tags: ['Bookings'],
-        summary: 'Check in a confirmed reservation (admin: confirmed -> checked_in)',
+        summary: 'Check in a confirmed reservation during the reserved stay (admin: confirmed -> checked_in)',
+        description: 'Validates booking status under a `FOR UPDATE` row lock and requires UTC today to fall within `[checkInDate, checkOutDate)`.',
         security: [{ cookieAuth: [] }, { bearerAuth: [] }],
         parameters: [{ name: 'idOrRef', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
@@ -625,7 +627,7 @@ export const openApiSpec = {
           '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           '403': { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           '404': { description: 'Not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
-          '409': { description: 'INVALID_STATUS_TRANSITION', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '409': { description: 'INVALID_STATUS_TRANSITION (not confirmed, or UTC today is outside `[checkInDate, checkOutDate)`)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
     },
