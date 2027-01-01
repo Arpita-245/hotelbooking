@@ -1692,6 +1692,39 @@ describe('Aurelia Grand Hotel API integration suite', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(cancelAudit.status).toBe(200);
       expect((cancelAudit.body as SuccessEnvelope<unknown[]>).data.length).toBeGreaterThanOrEqual(1);
+
+      // Batch 1 regressions: reject session JWT missing sid claim, verify logout-all ok:true, and CSV export audit log
+      const noSidJwt = jwt.sign(
+        {
+          sub: String(guestAUserId),
+          email: GUEST_A_EMAIL,
+          fullName: GUEST_A_NAME,
+          role: 'guest',
+          typ: 'session',
+        },
+        process.env.JWT_SECRET!,
+        { expiresIn: '15m' },
+      );
+      const noSidRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${noSidJwt}`);
+      expect(noSidRes.status).toBe(401);
+
+      const exportRes = await request(app)
+        .get('/api/admin/bookings/export')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(exportRes.status).toBe(200);
+      const exportAudit = await request(app)
+        .get('/api/admin/audit-logs?action=booking.exported_csv')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(exportAudit.status).toBe(200);
+      expect((exportAudit.body as SuccessEnvelope<unknown[]>).data.length).toBeGreaterThanOrEqual(1);
+
+      const logoutAllRes = await request(app)
+        .post('/api/auth/logout-all')
+        .set('Authorization', `Bearer ${guestToken}`);
+      expect(logoutAllRes.status).toBe(200);
+      expect((logoutAllRes.body as SuccessEnvelope<{ ok: boolean; revokedSessions: number }>).data.ok).toBe(true);
     });
   });
 });
