@@ -68,7 +68,9 @@ export function verifySessionToken(token: string): AuthUser | null {
       id <= 0 ||
       typeof decoded.email !== 'string' ||
       typeof decoded.fullName !== 'string' ||
-      (decoded.role !== 'guest' && decoded.role !== 'admin')
+      (decoded.role !== 'guest' && decoded.role !== 'admin') ||
+      typeof decoded.sid !== 'string' ||
+      decoded.sid.trim().length === 0
     ) {
       return null;
     }
@@ -79,7 +81,7 @@ export function verifySessionToken(token: string): AuthUser | null {
       fullName: decoded.fullName,
       phone: null,
       role: decoded.role,
-      ...(typeof decoded.sid === 'string' ? { sessionId: decoded.sid } : {}),
+      sessionId: decoded.sid,
     };
   } catch {
     return null;
