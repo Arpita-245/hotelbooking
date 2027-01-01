@@ -7,26 +7,35 @@ export interface PublicRealtimeEvent {
 }
 
 export interface AdminRealtimeEvent {
-  type: 'bookings.changed' | 'stats.changed' | 'rooms.changed' | 'customers.changed' | 'audit.changed';
+  type: 'bookings.changed' | 'stats.changed' | 'rooms.changed' | 'audit.changed';
   bookingId?: number;
   roomId?: number;
   action?: string;
   at: string;
 }
 
+interface AdminClientEntry {
+  res: Response;
+  userId: number;
+  sessionId: string | undefined;
+}
+
 const publicClients = new Set<Response>();
-const adminClients = new Set<Response>();
+const adminClients = new Set<AdminClientEntry>();
 
 export const MAX_PUBLIC_SSE_CLIENTS = 100;
 export const MAX_ADMIN_SSE_CLIENTS = 50;
 
-function writeSse(res: Response, event: PublicRealtimeEvent | AdminRealtimeEvent): void {
+function writeSse(res: Response, event: PublicRealtimeEvent | AdminRealtimeEvent): boolean {
+  if (res.writableEnded || res.destroyed) {
+    return false;
+  }
   try {
     res.write(`event: ${event.type}\n`);
     res.write(`data: ${JSON.stringify(event)}\n\n`);
+    return true;
   } catch {
-    publicClients.delete(res);
-    adminClients.delete(res);
+    return false;
   }
 }
 
@@ -45,11 +54,41 @@ export function registerPublicEventClient(res: Response): () => void {
   };
 }
 
-export function registerAdminEventClient(res: Response): () => void {
-  adminClients.add(res);
+export function registerAdminEventClient(
+  res: Response,
+  meta: { userId: number; sessionId?: string },
+): () => void {
+  const entry: AdminClientEntry = { res, userId: meta.userId, sessionId: meta.sessionId };
+  adminClients.add(entry);
   return () => {
-    adminClients.delete(res);
+    adminClients.delete(entry);
   };
+}
+
+export function closeAdminEventClientsForSession(sessionId: string): void {
+  for (const entry of Array.from(adminClients)) {
+    if (entry.sessionId === sessionId) {
+      try {
+        entry.res.end();
+      } catch {
+        // Ignore already closed streams.
+      }
+      adminClients.delete(entry);
+    }
+  }
+}
+
+export function closeAdminEventClientsForUser(userId: number): void {
+  for (const entry of Array.from(adminClients)) {
+    if (entry.userId === userId) {
+      try {
+        entry.res.end();
+      } catch {
+        // Ignore already closed streams.
+      }
+      adminClients.delete(entry);
+    }
+  }
 }
 
 export function closeAllEventClients(): void {
@@ -61,9 +100,9 @@ export function closeAllEventClients(): void {
     }
   }
   publicClients.clear();
-  for (const client of adminClients) {
+  for (const entry of adminClients) {
     try {
-      client.end();
+      entry.res.end();
     } catch {
       // Ignore already closed streams.
     }
@@ -77,8 +116,10 @@ export function emitAvailabilityChanged(roomId?: number): void {
     ...(roomId !== undefined ? { roomId } : {}),
     at: new Date().toISOString(),
   };
-  for (const client of publicClients) {
-    writeSse(client, payload);
+  for (const client of Array.from(publicClients)) {
+    if (!writeSse(client, payload)) {
+      publicClients.delete(client);
+    }
   }
 }
 
@@ -89,16 +130,20 @@ export function emitRoomsChanged(roomId?: number): void {
     ...(roomId !== undefined ? { roomId } : {}),
     at,
   };
-  for (const client of publicClients) {
-    writeSse(client, publicPayload);
+  for (const client of Array.from(publicClients)) {
+    if (!writeSse(client, publicPayload)) {
+      publicClients.delete(client);
+    }
   }
   const adminPayload: AdminRealtimeEvent = {
     type: 'rooms.changed',
     ...(roomId !== undefined ? { roomId } : {}),
     at,
   };
-  for (const client of adminClients) {
-    writeSse(client, adminPayload);
+  for (const entry of Array.from(adminClients)) {
+    if (!writeSse(entry.res, adminPayload)) {
+      adminClients.delete(entry);
+    }
   }
 }
 
@@ -111,15 +156,14 @@ export function emitAdminBookingEvent(action: string, bookingId?: number, roomId
     ...(roomId !== undefined ? { roomId } : {}),
     at,
   };
-  for (const client of adminClients) {
-    writeSse(client, payload);
-  }
   const statsPayload: AdminRealtimeEvent = {
     type: 'stats.changed',
     at,
   };
-  for (const client of adminClients) {
-    writeSse(client, statsPayload);
+  for (const entry of Array.from(adminClients)) {
+    if (!writeSse(entry.res, payload) || !writeSse(entry.res, statsPayload)) {
+      adminClients.delete(entry);
+    }
   }
 }
 
@@ -128,7 +172,9 @@ export function emitAdminAuditChanged(): void {
     type: 'audit.changed',
     at: new Date().toISOString(),
   };
-  for (const client of adminClients) {
-    writeSse(client, payload);
+  for (const entry of Array.from(adminClients)) {
+    if (!writeSse(entry.res, payload)) {
+      adminClients.delete(entry);
+    }
   }
 }
