@@ -290,7 +290,7 @@ export async function modifyBookingByIdOrRef(
       input.specialRequests !== undefined ? input.specialRequests : current.special_requests;
 
     const todayUtc = getTodayUtcDateString();
-    if (input.checkInDate !== undefined && nextCheckIn < todayUtc) {
+    if (nextCheckIn < todayUtc) {
       throw new HttpError(400, 'VALIDATION_ERROR', `checkInDate must be on or after ${todayUtc} (UTC).`, {
         checkInDate: [`Check-in date must be on or after ${todayUtc} (UTC).`],
       });
@@ -482,18 +482,25 @@ export async function checkInBooking(
   if (!existing) {
     throw new HttpError(404, 'NOT_FOUND', 'Booking not found.');
   }
-  if (existing.status !== 'confirmed') {
-    throw new HttpError(
-      409,
-      'INVALID_STATUS_TRANSITION',
-      `Only confirmed bookings can be checked in (current status: ${existing.status}).`,
-    );
-  }
-
   const client = await pool.connect();
   let released = false;
   try {
     await client.query('BEGIN');
+    // Read the final dates under the same lock used by booking edits.
+    const current = await bookingsRepo.lockBookingForUpdate(client, Number(existing.id));
+    if (!current || current.status !== 'confirmed') {
+      throw new HttpError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        current
+          ? `Only confirmed bookings can be checked in (current status: ${current.status}).`
+          : 'Only confirmed bookings can be checked in.',
+      );
+    }
+    const today = getTodayUtcDateString();
+    if (today < toIsoDate(current.check_in_date) || today >= toIsoDate(current.check_out_date)) {
+      throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'Check-in is only allowed during the reserved stay (UTC).');
+    }
     const updated = await bookingsRepo.transitionBookingStatus(
       Number(existing.id),
       'confirmed',
