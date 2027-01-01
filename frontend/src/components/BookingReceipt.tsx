@@ -56,16 +56,16 @@ export function BookingReceipt({
   };
 
   return (
-    <article className="print-receipt folio-paper overflow-hidden border border-limestone shadow-editorial">
-      {/* Top Ocean Architectural Band */}
-      <div className="flex flex-col gap-4 bg-ocean px-5 py-6 text-porcelain sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
+    <article className="print-receipt folio-paper overflow-hidden rounded-[22px] border border-limestone shadow-editorial">
+      {/* Top Midnight Navy Architectural Band */}
+      <div className="flex flex-col gap-4 bg-ocean px-5 py-6 text-white sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
         <BrandLogo tone="white" sizeClassName="h-[32px] sm:h-[40px]" />
         <div className="flex flex-wrap items-center gap-4 sm:justify-end">
           <div className="sm:text-right">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-sand/90">
-              Official Reservation Folio
+            <p className="text-xs font-semibold tracking-[0.06em] text-champagne">
+              Reservation Receipt
             </p>
-            <p className="mt-1 text-xs text-porcelain/75 tabular-nums">
+            <p className="mt-1 text-xs text-white/75 tabular-nums">
               Issued {formatTimestamp(booking.createdAt)} &middot; ID #{booking.id}
             </p>
           </div>
@@ -73,7 +73,7 @@ export function BookingReceipt({
       </div>
 
       {/* Reference Strip */}
-      <div className="flex flex-col gap-4 border-b border-dashed border-bronze/60 bg-chalk px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
+      <div className="flex flex-col gap-4 border-b border-dashed border-limestone bg-mist/45 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 lg:px-8">
         <div className="min-w-0">
           <p className="editorial-eyebrow">Reference Code</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
@@ -86,7 +86,7 @@ export function BookingReceipt({
               aria-label={
                 copied ? 'Reservation reference code copied' : 'Copy reservation reference code'
               }
-              className="no-print inline-flex items-center gap-1.5 border border-bronze/70 bg-porcelain px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink transition-colors hover:border-ocean hover:text-ocean"
+              className="no-print inline-flex items-center gap-1.5 rounded-lg border border-limestone bg-white px-3 py-1.5 text-xs font-semibold text-ocean transition-colors hover:border-teal hover:bg-teal-soft"
             >
               {copied ? (
                 <>
