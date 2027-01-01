@@ -14,6 +14,7 @@ import type { Booking } from '../types/api';
 
 interface LocationState {
   booking?: Booking;
+  autoPrint?: boolean;
 }
 
 export function ConfirmationPage() {
@@ -25,6 +26,7 @@ export function ConfirmationPage() {
 
   const normalizedRef = referenceCode.trim().toUpperCase();
   const initializedRef = useRef<string>('');
+  const autoPrintDoneRef = useRef(false);
 
   const [booking, setBooking] = useState<Booking | null>(() =>
     stateBooking && stateBooking.referenceCode.toUpperCase() === normalizedRef
@@ -124,6 +126,17 @@ export function ConfirmationPage() {
 
     return () => controller.abort();
   }, [normalizedRef, user, authLoading, stateBooking]);
+
+  useEffect(() => {
+    const wantsPrint = Boolean((location.state as LocationState | null)?.autoPrint);
+    if (!wantsPrint || !booking || autoPrintDoneRef.current) return;
+    autoPrintDoneRef.current = true;
+    const timer = window.setTimeout(() => {
+      window.print();
+      navigate(location.pathname, { replace: true, state: null });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [booking, location.pathname, location.state, navigate]);
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault();
