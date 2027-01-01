@@ -511,7 +511,7 @@ export function HomePage() {
             className="pointer-events-none absolute inset-x-0 -bottom-px top-1/2 bg-porcelain"
           />
           <div className="editorial-container relative z-10 pb-0">
-            <div className="hero-search-dock border-x border-b border-limestone shadow-floating">
+            <div className="hero-search-dock rounded-[20px] border border-limestone shadow-floating">
               <SearchBar />
             </div>
           </div>
@@ -529,7 +529,7 @@ export function HomePage() {
           <div className="grid grid-cols-1 gap-8 md:gap-10 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-10 xl:gap-12">
             {/* Uses hero-lobby.png so room-single-courtyard is never duplicated across / */}
             <div>
-              <div className="chapter-01-media overflow-hidden">
+              <div className="chapter-01-media overflow-hidden rounded-[22px] shadow-card">
                 <RoomImage
                   src="/images/hero-lobby.png"
                   alt="Travertine arches and warm daylight in the main arrival hall at Aurelia Grand"
