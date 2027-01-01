@@ -62,14 +62,16 @@ function isApiError(value: unknown): value is ApiError {
   );
 }
 
-let inflightRefresh: Promise<boolean> | null = null;
+export type RefreshStatus = 'ok' | 'unauthorized' | 'error';
+
+let inflightRefresh: Promise<RefreshStatus> | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
 
 export function setSessionExpiredHandler(handler: (() => void) | null): void {
   sessionExpiredHandler = handler;
 }
 
-export async function refreshAuthSession(): Promise<boolean> {
+export async function refreshAuthSessionStatus(): Promise<RefreshStatus> {
   if (inflightRefresh) {
     return inflightRefresh;
   }
@@ -78,12 +80,20 @@ export async function refreshAuthSession(): Promise<boolean> {
     credentials: 'include',
     headers: { Accept: 'application/json' },
   })
-    .then((res) => res.ok)
-    .catch(() => false)
+    .then((res): RefreshStatus => {
+      if (res.ok) return 'ok';
+      if (res.status === 401 || res.status === 403) return 'unauthorized';
+      return 'error';
+    })
+    .catch((): RefreshStatus => 'error')
     .finally(() => {
       inflightRefresh = null;
     });
   return inflightRefresh;
+}
+
+export async function refreshAuthSession(): Promise<boolean> {
+  return (await refreshAuthSessionStatus()) === 'ok';
 }
 
 function hasSessionHintCookie(): boolean {
