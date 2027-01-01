@@ -30,7 +30,7 @@ import { AvailabilityBadge, StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
-import { formatDateRange, formatTimestamp } from '../lib/dates';
+import { formatDateRange, formatTimestamp, todayISO } from '../lib/dates';
 import { formatCurrency, formatCurrencyExact, pluralize } from '../lib/format';
 import type {
   AdminCustomer,
@@ -987,6 +987,8 @@ export function AdminPage() {
                     <tbody className="divide-y divide-limestone">
                       {bookings.map((b) => {
                         const busy = transitioningId === b.id;
+                        const todayUtc = todayISO();
+                        const canCheckIn = todayUtc >= b.checkInDate && todayUtc < b.checkOutDate;
                         return (
                           <tr key={b.id} className="hover:bg-porcelain/70">
                             <td className="px-4 py-3 font-mono text-xs text-ocean tabular-nums">
@@ -1027,7 +1029,12 @@ export function AdminPage() {
                                   <>
                                     <button
                                       type="button"
-                                      disabled={busy}
+                                      disabled={busy || !canCheckIn}
+                                      title={
+                                        !canCheckIn
+                                          ? 'Check-in is only allowed during the reserved stay (UTC).'
+                                          : undefined
+                                      }
                                       onClick={() => void handleCheckIn(b)}
                                       aria-label={`Check in ${b.referenceCode}`}
                                       className="btn-sm border border-ocean/40 bg-[#E6EEF4] text-ocean hover:bg-ocean hover:text-porcelain"
