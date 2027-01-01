@@ -25,6 +25,9 @@ const BookingsPage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const StaffLoginPage = lazy(() =>
+  import('./pages/StaffLoginPage').then((m) => ({ default: m.StaffLoginPage })),
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
@@ -46,6 +49,10 @@ export default function App() {
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <SmoothScroll>
             <Routes>
+              {/* Standalone full-viewport authentication experiences */}
+              <Route path="/login" element={<LazyRoute><LoginPage /></LazyRoute>} />
+              <Route path="/staff/login" element={<LazyRoute><StaffLoginPage /></LazyRoute>} />
+
               <Route element={<Layout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/rooms" element={<LazyRoute><RoomsPage /></LazyRoute>} />
@@ -56,7 +63,6 @@ export default function App() {
                   element={<LazyRoute><ConfirmationPage /></LazyRoute>}
                 />
                 <Route path="/bookings" element={<LazyRoute><BookingsPage /></LazyRoute>} />
-                <Route path="/login" element={<LazyRoute><LoginPage /></LazyRoute>} />
                 <Route path="/profile" element={<LazyRoute><ProfilePage /></LazyRoute>} />
                 <Route path="/admin" element={<LazyRoute><AdminPage /></LazyRoute>} />
                 <Route path="*" element={<LazyRoute><NotFoundPage /></LazyRoute>} />
