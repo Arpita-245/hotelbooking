@@ -3,23 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --space-section: clamp(2.25rem, 1.35rem + 2.5vw, 4.5rem);        /* 36px@320 -> 52px@768 -> 72px@1440 */
-  --space-section-seam: clamp(1.125rem, 0.7rem + 1.25vw, 2.25rem);  /* stacked top+bot = 36 / 52 / 72px */
-  --space-gutter: clamp(1.25rem, 0.75rem + 1.7vw, 3rem);            /* 20 / 36 / 48px */
-  --gallery-gap: 1.5rem;                                            /* 24px at lg */
+  --space-section: clamp(2.5rem, 1.5rem + 2.5vw, 4.75rem);
+  --space-section-seam: clamp(1.25rem, 0.75rem + 1.25vw, 2.35rem);
+  --space-gutter: clamp(1.25rem, 0.75rem + 1.7vw, 3rem);
+  --gallery-gap: 1.5rem;
 }
 
 @media (min-width: 1280px) {
   :root {
-    --gallery-gap: 2rem;                                            /* 32px at xl+ */
+    --gallery-gap: 2rem;
   }
 }
 
 @layer base {
   html {
-    background-color: #f7f6f2;
-    color: #2b2623;
-    scroll-padding-top: 70px;
+    background-color: #f6f9fb;
+    color: #0f172a;
+    scroll-padding-top: 72px;
   }
 
   @media (min-width: 1024px) {
@@ -45,8 +45,8 @@
 
   body {
     overflow-x: clip;
-    background-color: #f7f6f2;
-    color: #2b2623;
+    background-color: #f6f9fb;
+    color: #0f172a;
   }
 
   h1,
@@ -54,17 +54,18 @@
   h3,
   h4 {
     font-family: 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', serif;
-    font-weight: 400;
+    font-weight: 500;
   }
 
   :focus-visible {
-    outline: 2px solid #a3573b;
+    outline: 2px solid #126a70;
     outline-offset: 2px;
   }
 
   .bg-ocean :focus-visible,
-  .bg-ocean-deep :focus-visible {
-    outline-color: #f7f6f2;
+  .bg-ocean-deep :focus-visible,
+  .bg-ocean-surface :focus-visible {
+    outline-color: #c6a875;
   }
 }
 
@@ -81,44 +82,52 @@
   }
 
   .subpage-shell {
-    padding-top: clamp(1.5rem, 1rem + 1.4vw, 2.75rem);
+    padding-top: clamp(1.75rem, 1.2rem + 1.5vw, 3rem);
     padding-bottom: var(--space-section);
   }
 
+  .surface-card {
+    @apply rounded-[20px] border border-limestone bg-chalk shadow-card;
+  }
+
+  .surface-panel {
+    @apply rounded-[22px] border border-limestone bg-chalk shadow-editorial;
+  }
+
   .editorial-eyebrow {
-    @apply text-[11px] font-medium uppercase tracking-[0.2em] text-terracotta-text;
+    @apply text-xs font-semibold tracking-[0.06em] text-teal-text;
   }
 
   .editorial-input {
-    @apply w-full min-w-0 rounded-none border border-bronze bg-chalk px-3.5 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-ocean focus:border-ocean focus-visible:outline focus-visible:outline-2 focus-visible:outline-terracotta focus-visible:outline-offset-2;
+    @apply w-full min-w-0 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-ocean placeholder:text-slateink/70 transition-all duration-200 hover:border-ocean/50 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20;
   }
 
   .editorial-input-underline {
-    @apply w-full min-w-0 rounded-none border-0 border-b border-bronze bg-transparent px-0 py-2.5 text-sm text-ocean placeholder:text-slateink/90 transition-colors duration-200 hover:border-ocean focus:border-ocean focus-visible:outline focus-visible:outline-2 focus-visible:outline-terracotta focus-visible:outline-offset-2;
+    @apply w-full min-w-0 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-ocean placeholder:text-slateink/70 transition-all duration-200 hover:border-ocean/50 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20;
   }
 
   .editorial-label {
-    @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.16em] text-slateink;
+    @apply mb-1.5 block text-xs font-medium text-slateink;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-none bg-ocean px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-porcelain transition-colors duration-300 hover:bg-terracotta disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-ocean px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-none border border-ocean/50 bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors duration-300 hover:border-ocean hover:bg-ocean hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-6 py-3 text-sm font-semibold text-ocean transition-all duration-200 hover:border-ocean/40 hover:bg-mist/70 active:bg-mist disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-none border border-terracotta/60 bg-terracotta-soft/70 px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-terracotta-text transition-colors duration-300 hover:border-terracotta hover:bg-terracotta hover:text-porcelain disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-dark hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-none bg-cancelled-ink px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-white transition-colors duration-200 hover:bg-[#641A26] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-cancelled-ink px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#7A1426] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-sm {
-    @apply inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-none px-3.5 py-2 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
   }
 }
 
@@ -135,11 +144,11 @@
   display: none;
 }
 
-/* Subtle architectural folio paper texture */
+/* Crisp coastal folio paper surface */
 .folio-paper {
-  background-color: #fdfcf9;
-  background-image: radial-gradient(rgba(14, 36, 51, 0.025) 1px, transparent 0);
-  background-size: 16px 16px;
+  background-color: #ffffff;
+  background-image: radial-gradient(rgba(11, 31, 51, 0.028) 1px, transparent 0);
+  background-size: 18px 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -164,7 +173,7 @@
   html,
   body {
     background: #ffffff !important;
-    color: #0e2433 !important;
+    color: #0b1f33 !important;
   }
 
   .no-print {
@@ -173,8 +182,8 @@
 
   .print-receipt {
     box-shadow: none !important;
-    border: 1px solid #d4cfc5 !important;
-    border-radius: 0 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
     background: #ffffff !important;
     background-image: none !important;
     break-inside: avoid;
