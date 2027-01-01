@@ -182,14 +182,14 @@ export function ModifyBookingModal({
       <div
         ref={dialogRef}
         data-lenis-prevent
-        className="relative z-10 w-full max-w-lg border border-limestone bg-chalk p-6 shadow-floating sm:p-8"
+        className="relative z-10 w-full max-w-lg rounded-[22px] border border-limestone bg-chalk p-6 shadow-floating sm:p-8"
       >
         <button
           type="button"
           onClick={onClose}
           disabled={saving}
           aria-label="Close modify reservation dialog"
-          className="absolute right-4 top-4 p-1.5 text-slateink hover:bg-sand/70 hover:text-ocean disabled:opacity-50"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slateink hover:bg-mist hover:text-ocean disabled:opacity-50"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
