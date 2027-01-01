@@ -11,10 +11,12 @@ function createLimiter(max: number, message: string) {
     legacyHeaders: false,
     skip: () => env.NODE_ENV === 'test',
     handler: (_req, res) => {
+      const requestId = res.getHeader('X-Request-Id');
       res.status(429).json({
         error: {
           code: 'RATE_LIMITED',
           message,
+          ...(requestId ? { requestId: String(requestId) } : {}),
         },
       });
     },
@@ -24,6 +26,11 @@ function createLimiter(max: number, message: string) {
 export const authRateLimiter = createLimiter(
   30,
   'Too many authentication attempts. Please try again in a few minutes.',
+);
+
+export const refreshRateLimiter = createLimiter(
+  120,
+  'Too many session refresh requests. Please try again shortly.',
 );
 
 export const bookingCreateRateLimiter = createLimiter(
