@@ -1,9 +1,9 @@
 # ARCHITECTURE.md — Shared System & API Contract
 
-**Brand:** Aurelia Grand Hotel
-**Priority Order:** P0 (Mandatory Assignment) + Approved Refinements (DB overlap guard, Auth & Protected Booking Access, Premium Luxury UI, Room Filtering, Reference Codes, Cancellation)
+**Brand:** Aurelia Grand Hotel  
+**Note:** Historical planning contract kept aligned with the final implementation. For current developer documentation, see [README.md](README.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE.md`](docs/DATABASE.md), [`docs/API.md`](docs/API.md), [`docs/BOOKING_FLOW.md`](docs/BOOKING_FLOW.md), [`docs/SETUP.md`](docs/SETUP.md), and [`docs/TESTING.md`](docs/TESTING.md).
 
-> **Refinement Override (Phase 2 Approval):** Customer PII is **never** exposed on public endpoints. Auth (`users`, JWT `HttpOnly` cookie + Bearer header, seeded admin via env) and scoped guest `X-Booking-Token` protection are **core Phase 2 requirements** (moved from P2 into active scope). `frontend/public/images/` is reserved exclusively for Media Generation.
+> **Finalized Architecture Notes:** Customer PII is **never** exposed on public endpoints. Auth (`users`, `15m` access JWT + `7d` rotating `refresh_sessions`, `HttpOnly` cookies + Bearer fallback) and scoped guest `X-Booking-Token` protection are active core requirements. `frontend/public/images/` holds all local WebP/PNG hotel and brand assets.
 
 ---
 
@@ -118,23 +118,25 @@ Requires `CREATE EXTENSION IF NOT EXISTS btree_gist;`
 | `nights` | `INTEGER` | `GENERATED ALWAYS AS (check_out_date - check_in_date) STORED` |
 | `price_per_night_snapshot` | `NUMERIC(10, 2)` | `NOT NULL CHECK (price_per_night_snapshot > 0)` |
 | `total_amount` | `NUMERIC(10, 2)` | `NOT NULL CHECK (total_amount > 0)` |
-| `status` | `VARCHAR(16)` | `NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled'))` |
+| `status` | `VARCHAR(16)` | `NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'checked_in', 'checked_out', 'cancelled'))` |
 | `special_requests` | `TEXT` | `NULL` |
+| `checked_in_at` / `checked_out_at` / `cancelled_at` / `modified_at` | `TIMESTAMPTZ` | `NULL` *(migration 002)* |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` |
 
 **Table Constraints:**
 - `CONSTRAINT bookings_valid_dates CHECK (check_out_date > check_in_date)`
-- `CONSTRAINT bookings_no_overlap EXCLUDE USING gist (room_id WITH =, daterange(check_in_date, check_out_date, '[)') WITH &&) WHERE (status = 'confirmed')`
+- `CONSTRAINT bookings_no_overlap EXCLUDE USING gist (room_id WITH =, daterange(check_in_date, check_out_date, '[)') WITH &&) WHERE (status IN ('confirmed', 'checked_in'))`
   - Half-open `[)` range allows same-day checkout/check-in (`10–12` and `12–14` do not conflict).
-  - Partial `WHERE (status = 'confirmed')` ensures cancelling a booking immediately frees those dates.
+  - Partial `WHERE (status IN ('confirmed', 'checked_in'))` ensures cancelling or checking out immediately frees those dates.
 
 **Indexes & Triggers:**
 - `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));`
 - `CREATE INDEX IF NOT EXISTS idx_rooms_filter ON rooms (is_available, room_type, price_per_night);`
-- `CREATE INDEX IF NOT EXISTS idx_bookings_room_dates ON bookings (room_id, check_in_date, check_out_date) WHERE status = 'confirmed';`
+- `CREATE INDEX IF NOT EXISTS idx_bookings_room_dates ON bookings (room_id, check_in_date, check_out_date) WHERE status IN ('confirmed', 'checked_in');`
 - `CREATE INDEX IF NOT EXISTS idx_bookings_email_lower ON bookings (LOWER(customer_email));`
 - `CREATE INDEX IF NOT EXISTS idx_bookings_status_created ON bookings (status, created_at DESC);`
+- `CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id, created_at DESC) WHERE user_id IS NOT NULL;`
 - Shared `set_updated_at()` `BEFORE UPDATE` trigger on `rooms`, `users`, and `bookings`.
 
 ---
@@ -161,7 +163,7 @@ Requires `CREATE EXTENSION IF NOT EXISTS btree_gist;`
 ### Types (Frontend `types/api.ts` & Backend mappers)
 ```ts
 export type RoomType = 'Single' | 'Double' | 'Deluxe' | 'Suite' | 'Family';
-export type BookingStatus = 'confirmed' | 'cancelled';
+export type BookingStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled';
 
 export interface Room {
   id: number;
@@ -211,8 +213,8 @@ export interface Booking {
 ### Endpoints (Refined Security & Access Contract)
 
 **Authentication & Authorization Rules:**
-- **Session JWT** (`HS256`, `JWT_SECRET`, `7d` expiry): delivered via `HttpOnly; SameSite=Lax; Path=/` cookie (`agh_session`; `Secure` in production) AND accepted via `Authorization: Bearer <token>`. Also returned in `meta.token` on login/register for API clients.
-- **Guest Booking Access Token** (`bookingToken`, signed JWT with `{ typ: "booking", bookingId, referenceCode }`, `7d` expiry): returned in `meta.bookingToken` on `POST /api/bookings` and `POST /api/bookings/lookup`. Clients pass it in `X-Booking-Token` header to read or cancel that specific booking without needing an account.
+- **Session JWT** (`HS256`, `JWT_SECRET`, `15m` expiry, required `sid` claim checked against `refresh_sessions`): delivered via `HttpOnly; SameSite=Lax; Path=/` cookie (`agh_session`; `Secure` in production) AND accepted via `Authorization: Bearer <token>`. Paired with a rotating `7d` opaque refresh token (`agh_refresh`, `path: '/api/auth'`, stored as SHA-256 hash only) and non-secret `agh_has_session=1` hint cookie.
+- **Guest Booking Access Token** (`bookingToken`, signed JWT with `{ typ: "booking", bookingId, referenceCode }`, `7d` expiry): returned in `meta.bookingToken` on `POST /api/bookings` and `POST /api/bookings/lookup`. Clients pass it in `X-Booking-Token` header to read, modify, or cancel that specific booking without needing an account.
 - **Never leak customer PII** on `GET /api/rooms`, `GET /api/rooms/:id`, or any unauthenticated endpoint.
 
 #### Public Endpoints (No PII)
@@ -278,7 +280,8 @@ export interface AdminStats {
 - `guests`: integer `>= 1` and `<= room.max_guests`.
 - `customerName`: trimmed 2–120 chars; `customerEmail`: valid email, trimmed, max 255 chars; `specialRequests`: optional max 500 chars.
 - `totalAmount = Math.round(Number(room.price_per_night) * 100) * nights / 100` calculated server-side inside `BEGIN ... COMMIT` (ignores any client-supplied `nights`, `pricePerNight`, or `totalAmount`).
-- If `checkIn` or `checkOut` query param is passed on `GET /api/rooms`, **both** must be valid with `checkOut > checkIn`, returning only rooms with `is_available = TRUE` and `NOT EXISTS` overlapping confirmed booking.
+- If `checkIn` or `checkOut` query param is passed on `GET /api/rooms`, **both** must be valid with `checkIn >= today (UTC)`, `checkOut > checkIn`, and `nights <= 30`, returning only rooms with `is_available = TRUE` and `NOT EXISTS` overlapping active (`confirmed` or `checked_in`) booking.
+- `PATCH /api/bookings/:idOrRef` rejects edits when resulting `checkInDate < today (UTC)`. `PATCH /api/bookings/:idOrRef/check-in` validates status and UTC today within `[checkInDate, checkOutDate)` under `FOR UPDATE`.
 
 ### Additional Error Codes
 - `EMAIL_EXISTS` (`409`) — duplicate registration email
@@ -310,13 +313,14 @@ All images live in `frontend/public/images/` and are served at `/images/<filenam
   - `/book` *(supports `?roomId=&checkIn=&checkOut=&guests=`)* — Booking form + sticky live price estimate
   - `/confirmation/:referenceCode` — Confirmation receipt (uses `sessionStorage` `bookingToken` or lookup prompt), printable receipt, cancel action
   - `/bookings` — Guest "Find My Booking" (reference + email lookup), "My Bookings" (when signed in), and protected link/tab to **Management View** (`/admin`)
-  - `/login` — Sign in / Create guest account (clean luxury editorial form, redirects to previous page or `/admin` for admins)
-  - `/admin` — Protected Admin Management View (all saved bookings with assignment-required fields, KPI summary, room inventory CRUD + availability toggle)
-- **Palette & Typography (Coastal Architectural Sanctuary — Finalized):**
-  - Ground (`porcelain`): `#F7F6F2` · Surface (`chalk`): `#FDFCF9` · Hairline (`limestone`): `#E3DFD5` · Band (`sand`): `#E9E2D5`
-  - Primary/Ink (`ocean`): `#0E2433` (`ocean-deep`: `#091A25`) · Body (`bark`): `#2B2623` · Muted (`slateink`): `#58514A` (WCAG AA >7:1)
-  - Accent (`terracotta`): `#A3573B` (`terracotta-text`: `#86432B` WCAG AA) · Hairline rule (`bronze`): `#9C8566`
-  - Status badges: Confirmed `#174E3A` on `#E4EFEA` · Cancelled `#7F2331` on `#F5E6E8`
+  - `/login` — Dedicated 50/50 split guest sign-in / account creation experience
+  - `/staff/login` — Dedicated 55/45 split administrator portal (rejects non-admin accounts server-side & client-side)
+  - `/admin` — Protected Admin Management Console (all saved bookings, KPI summary, check-in/check-out, room CRUD, customers, audit logs, CSV export)
+- **Palette & Typography (Coastal Luxury — Finalized):**
+  - Ground (`porcelain`): `#F6F9FB` · Surface (`chalk`): `#FFFFFF` · Mist (`mist`): `#EAF2F5` · Hairline (`limestone`): `#DCE5EB`
+  - Primary/Ink (`ocean`): `#0B1F33` (`ocean-deep`: `#061524`, `ocean-surface`: `#102A44`) · Body (`bark`): `#0F172A` · Muted (`slateink`): `#475569`
+  - Accent (`teal`): `#126A70` (`teal-dark`: `#0E555A`, `teal-text`: `#0E5B60`, `teal-soft`: `#E6F3F3`) · Champagne (`champagne`): `#C6A875`
+  - Status badges: Confirmed `#0F6B4E` on `#E6F6EF` · Checked in `#0E5B60` on `#E6F3F3` · Completed `#475569` on `#EAF2F5` · Cancelled `#9B1C31` on `#FCECEF`
   - Fonts: `Cormorant Garamond` (display serif, lining numerals on prices) + `Plus Jakarta Sans` (UI/body)
   - Spacing system: CSS `clamp()` tokens (`--space-section`: `36px` mobile / `52px` tablet / `72px` desktop)
   - Brand assets: original stacked transparent white/dark PNG + right-sized WebP assets (`/images/brand/aurelia-logo-{dark,white}.{png,webp}` & `/images/brand/aurelia-monogram-{dark,white}.{png,webp}` + monogram favicon suite)
