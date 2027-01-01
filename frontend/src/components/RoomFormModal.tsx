@@ -181,7 +181,7 @@ export function RoomFormModal({
       <div
         ref={dialogRef}
         data-lenis-prevent
-        className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto border border-limestone bg-chalk p-6 shadow-floating sm:p-9 animate-fade-in"
+        className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[22px] border border-limestone bg-chalk p-6 shadow-floating sm:p-9 animate-fade-in"
       >
         <button
           ref={closeBtnRef}
