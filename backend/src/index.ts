@@ -43,7 +43,10 @@ async function startServer(): Promise<void> {
     });
     closeAllEventClients();
     server.closeIdleConnections?.();
-    server.closeAllConnections?.();
+    const drainTimer = setTimeout(() => {
+      server.closeAllConnections?.();
+    }, 5_000);
+    drainTimer.unref();
   };
 
   server.on('error', (err) => {
