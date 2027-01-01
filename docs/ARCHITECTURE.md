@@ -104,3 +104,61 @@ flowchart LR
 ```
 
 On transient disconnects or network errors, `frontend/src/hooks/useRealtimeEvents.ts` reconnects with bounded exponential backoff (`1s` to `15s`). Admin streams call `refreshAuthSessionStatus()` before reconnecting and stop only on confirmed `401` or `403`. On `SIGTERM`, active SSE streams close immediately while standard HTTP requests get a 5-second drain window before sockets close.
+
+## Repository Folder Structure
+
+```text
+hotelbooking/
+├── package.json              # Root scripts (dev, install:all, db:*, test, typecheck, build)
+├── scripts/dev.mjs           # Runs API + Vite together with clean process-group shutdown
+├── backend/
+│   ├── .env.example
+│   ├── src/
+│   │   ├── app.ts            # Express app & middleware pipeline
+│   │   ├── index.ts          # HTTP server & graceful SIGTERM shutdown
+│   │   ├── config/env.ts     # Zod-validated environment configuration
+│   │   ├── db/               # Pool (OID 1082 date parser), migrate, seed, setup, mappers
+│   │   ├── middleware/       # Auth, RBAC, rate limits, validation, error handler
+│   │   ├── modules/          # admin, audit, auth, bookings, docs, events, rooms
+│   │   ├── types/            # Shared API & Express type augmentations
+│   │   └── utils/            # Dates, tokens, logger, reference codes, SQL helpers
+│   └── tests/api.test.ts     # 30 PostgreSQL-backed integration tests
+├── database/
+│   ├── migrations/           # 001_initial_schema.sql, 002_phase7_engineering.sql
+│   ├── schema.sql            # Combined latest idempotent DDL
+│   ├── seed.sql              # 8 rooms + 4 sample bookings
+│   ├── verify.sql            # Rolled-back SQL constraint proof suite
+│   └── README.md             # Local backup & restore guide
+├── frontend/
+│   ├── .env.example
+│   ├── public/images/        # Local WebP/PNG hotel photography & brand assets
+│   └── src/
+│       ├── components/       # Header, Footer, SearchBar, BookingForm, modals, logo
+│       ├── context/          # AuthContext (HttpOnly session lifecycle)
+│       ├── hooks/            # useRealtimeEvents, usePrefersReducedMotion
+│       ├── lib/              # api client, bookingTokens, dates, format, media
+│       ├── pages/            # Home, Rooms, RoomDetail, Book, Confirmation,
+│       │                     # Bookings, Login, StaffLogin, Profile, Admin, 404
+│       └── types/            # Frontend API TypeScript interfaces
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── API.md
+│   ├── SETUP.md
+│   ├── TESTING.md
+│   ├── BOOKING_FLOW.md
+│   └── screenshots/          # 13 verified application screenshots
+├── FINAL_QA_REPORT.md
+└── README.md
+```
+
+## Media Sources (`frontend/public/images/`)
+
+All images are bundled locally so the app has zero runtime CDN dependencies.
+
+- **Brand assets (`frontend/public/images/brand/`):** Original Aurelia Grand Hotel wordmark and AG monogram supplied for the project (dark and white transparent PNG/WebP variants).
+- **Generated room photography (3 assets):** `room-single-quiet.png`, `room-single-courtyard.png`, and `room-double-classic.png` (plus WebP companions).
+- **Sourced photography from Pexels (9 assets, verify current terms on the [Pexels License](https://www.pexels.com/license/) page):**
+  - `hero-pool.png` (`#6507846`), `hero-lobby.png` (`#14011664`)
+  - `exp-terrace.png` (`#29702293`), `exp-dining.png` (`#5864473`)
+  - `room-double-garden.png` (`#34672503`), `room-deluxe-terrace.png` (`#210604`), `room-deluxe-panoramic.png` (`#37835990`), `room-suite-aurelia.png` (`#6467627`), `room-family-residence.png` (`#5774037`)
