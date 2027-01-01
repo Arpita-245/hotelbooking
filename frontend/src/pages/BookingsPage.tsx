@@ -100,6 +100,7 @@ export function BookingsPage() {
       setMyBookings([]);
       setMyLoading(false);
       setMyError(null);
+      setFoundBooking((prev) => (prev && !getBookingToken(prev.referenceCode) ? null : prev));
     }
     return () => {
       myAbortRef.current?.abort();
@@ -130,6 +131,10 @@ export function BookingsPage() {
     const email = customerEmail.trim();
     if (!ref || !email) {
       setLookupError('Please enter both your booking reference code and email address.');
+      return;
+    }
+    if (ref.length < 6 || ref.length > 24) {
+      setLookupError('Reference code must be between 6 and 24 characters.');
       return;
     }
     if (!EMAIL_RE.test(email)) {
@@ -329,7 +334,7 @@ export function BookingsPage() {
               </div>
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-ocean-deep/95 via-ocean/68 to-ocean/20"
+                className="absolute inset-0 bg-gradient-to-t from-ocean-deep/95 via-ocean/70 to-ocean/20"
               />
 
               <div className="relative z-10 p-7 text-white sm:p-9">
@@ -383,7 +388,11 @@ export function BookingsPage() {
         ) : (
           /* Compact Lookup Bar for Signed-In Guests */
           <section className="no-print rounded-[20px] border border-limestone bg-white p-5 shadow-card sm:p-6">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
+            <form
+              onSubmit={(e) => void handleLookup(e)}
+              noValidate
+              className="flex flex-col gap-4 lg:flex-row lg:items-end"
+            >
               <div className="flex-1">
                 <label htmlFor="lookup-ref-auth" className="editorial-label">
                   Find another booking by reference
@@ -417,9 +426,8 @@ export function BookingsPage() {
                 />
               </div>
               <button
-                type="button"
+                type="submit"
                 disabled={lookupLoading}
-                onClick={(e) => void handleLookup(e)}
                 className="btn-secondary shrink-0 py-3"
               >
                 {lookupLoading ? (
@@ -429,7 +437,7 @@ export function BookingsPage() {
                 )}
                 Find Booking
               </button>
-            </div>
+            </form>
             {lookupError && (
               <ErrorBanner className="mt-4" title="Reservation not found" message={lookupError} />
             )}
@@ -615,7 +623,7 @@ export function BookingsPage() {
                               </Link>
                               <Link
                                 to={`/confirmation/${encodeURIComponent(booking.referenceCode)}`}
-                                state={{ booking }}
+                                state={{ booking, autoPrint: true }}
                                 className="btn-sm border border-limestone bg-porcelain text-ocean hover:border-teal hover:bg-teal-soft"
                               >
                                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
