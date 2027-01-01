@@ -19,7 +19,6 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface ExperienceItem {
   id: string;
-  index: string;
   label: string;
   title: string;
   description: string;
@@ -29,7 +28,6 @@ interface ExperienceItem {
 
 const DEFAULT_EXPERIENCE: ExperienceItem = {
   id: 'terrace',
-  index: '01',
   label: 'The Pool Terrace',
   title: 'Sunlight across quiet limestone.',
   description:
@@ -42,7 +40,6 @@ const EXPERIENCES: readonly ExperienceItem[] = [
   DEFAULT_EXPERIENCE,
   {
     id: 'courtyards',
-    index: '02',
     label: 'Quiet Courtyards',
     title: 'Rooms shaped around garden shade.',
     description:
@@ -52,7 +49,6 @@ const EXPERIENCES: readonly ExperienceItem[] = [
   },
   {
     id: 'dining',
-    index: '03',
     label: 'Evening Table',
     title: 'Coastal produce served simply.',
     description:
@@ -539,15 +535,14 @@ export function HomePage() {
                   aspectClassName="aspect-[4/5] max-h-[520px] w-full"
                 />
               </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-limestone pt-2 text-[11px] uppercase tracking-[0.16em] text-slateink">
-                <span>Plate 01</span>
-                <span>Arrival Hall Study</span>
-              </div>
+              <p className="mt-2.5 border-t border-limestone pt-2 text-[11px] uppercase tracking-[0.16em] text-slateink">
+                Arrival Hall
+              </p>
             </div>
 
             <div className="space-y-6 lg:space-y-7">
               <div className="chapter-01-reveal">
-                <p className="editorial-eyebrow">01 / Architecture &amp; Quiet Light</p>
+                <p className="editorial-eyebrow">Architecture &amp; Quiet Light</p>
                 <h2 className="mt-3 font-serif text-3xl leading-[1.06] text-ocean sm:text-4xl lg:text-5xl xl:text-[56px]">
                   Spaces built around shadow, limestone, and open water.
                 </h2>
@@ -611,7 +606,7 @@ export function HomePage() {
         <div className="editorial-container">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="editorial-eyebrow">02 / The Residences</p>
+              <p className="editorial-eyebrow">The Residences</p>
               <h2 className="mt-2.5 font-serif text-3xl leading-[1.04] text-ocean sm:text-4xl lg:text-5xl">
                 Suites &amp; Rooms
               </h2>
@@ -758,7 +753,7 @@ export function HomePage() {
         <div className="editorial-container">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="editorial-eyebrow">03 / Life at Aurelia</p>
+              <p className="editorial-eyebrow">Life at Aurelia</p>
               <h2 className="mt-2.5 font-serif text-3xl leading-[1.06] text-ocean sm:text-4xl lg:text-5xl">
                 Quiet rhythms through the day.
               </h2>
@@ -801,9 +796,6 @@ export function HomePage() {
                       isActive ? 'text-ocean' : 'text-slateink hover:text-ocean'
                     }`}
                   >
-                    <span className="mr-2 font-mono text-[11px] text-terracotta-text">
-                      {item.index}
-                    </span>
                     {item.label}
                     {isActive && (
                       <motion.span
@@ -841,8 +833,8 @@ export function HomePage() {
                 </div>
 
                 <div className="space-y-5">
-                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-terracotta-text">
-                    Moment {activeExp.index}
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terracotta-text">
+                    {activeExp.label}
                   </p>
                   <h3 className="font-serif text-3xl leading-[1.08] text-ocean sm:text-4xl xl:text-[44px]">
                     {activeExp.title}
@@ -871,7 +863,7 @@ export function HomePage() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[7fr_4fr] lg:items-end lg:gap-10">
             <div className="space-y-5">
               <p className="closing-reveal text-[11px] font-medium uppercase tracking-[0.22em] text-sand/90">
-                04 / Arrival &amp; Reservations
+                Arrival &amp; Reservations
               </p>
               <h2 className="closing-reveal font-serif text-4xl leading-[1.03] text-porcelain sm:text-5xl lg:text-[58px]">
                 Plan your stay directly with the house.
