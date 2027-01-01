@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { ApiClientError } from '../lib/api';
 
 export function StaffLoginPage() {
-  const { login, logout } = useAuth();
+  const { user, loading: authLoading, login, logout } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -24,6 +24,12 @@ export function StaffLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && user?.role === 'admin') {
+      navigate('/admin', { replace: true });
+    }
+  }, [authLoading, user, navigate]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -39,7 +45,11 @@ export function StaffLoginPage() {
     try {
       const signedInUser = await login({ email: trimmedEmail, password });
       if (signedInUser.role !== 'admin') {
-        await logout();
+        try {
+          await logout();
+        } catch {
+          // Local session clearing runs inside AuthContext logout finally block.
+        }
         setError(
           'Access restricted. This portal is reserved for authorized Aurelia Grand administrators.',
         );
@@ -94,7 +104,7 @@ export function StaffLoginPage() {
           initial={{ opacity: 1, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-md rounded-[22px] border border-white/20 border-t-2 border-t-champagne bg-[#102A44] p-7 shadow-floating sm:p-9"
+          className="w-full max-w-md rounded-[22px] border border-white/20 border-t-2 border-t-champagne bg-ocean-surface p-7 shadow-floating sm:p-9"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-champagne/40 bg-champagne/10 text-champagne">
@@ -143,7 +153,7 @@ export function StaffLoginPage() {
                     setError(null);
                   }}
                   placeholder="admin@aureliagrand.com"
-                  className="w-full rounded-xl border border-white/20 bg-ocean-deep/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/35 transition-all focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
+                  className="w-full rounded-xl border border-white/20 bg-ocean-deep/70 py-3 pl-10 pr-4 text-sm text-white placeholder:text-white/55 transition-all focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
                 />
               </div>
             </div>
@@ -165,13 +175,14 @@ export function StaffLoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
+                  maxLength={128}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     setError(null);
                   }}
                   placeholder="Enter your password"
-                  className="w-full rounded-xl border border-white/20 bg-ocean-deep/70 py-3 pl-10 pr-11 text-sm text-white placeholder:text-white/35 transition-all focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
+                  className="w-full rounded-xl border border-white/20 bg-ocean-deep/70 py-3 pl-10 pr-11 text-sm text-white placeholder:text-white/55 transition-all focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/25"
                 />
                 <button
                   type="button"
@@ -207,7 +218,7 @@ export function StaffLoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 flex items-start gap-2.5 border-t border-white/10 pt-5 text-xs text-white/60">
+          <div className="mt-6 flex items-start gap-2.5 border-t border-white/10 pt-5 text-xs text-white/75">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-champagne" aria-hidden="true" />
             <p>
               All staff sessions are protected with role verification, revocable refresh tokens,
@@ -221,7 +232,7 @@ export function StaffLoginPage() {
         </motion.div>
       </main>
 
-      <footer className="relative z-10 px-6 py-5 text-center text-xs text-white/45">
+      <footer className="relative z-10 px-6 py-5 text-center text-xs text-white/65">
         Aurelia Grand Hotel &middot; Internal Operations
       </footer>
     </div>
