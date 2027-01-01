@@ -1,8 +1,8 @@
 # FINAL QA REPORT — Aurelia Grand Hotel
 
-**Date:** 2026-12-31  
-**Repository:** `https://github.com/Arpita-245/hotelbooking.git` (`main`, baseline `9dc48e5`)  
-**Phase:** Phase 8 — Final End-to-End Quality Assurance  
+**Date:** 2027-01-01  
+**Repository:** `https://github.com/Arpita-245/hotelbooking.git` (`main`, post-redesign QA baseline `a383bc8`)  
+**Phase:** Phase 8 — Final Comprehensive Quality Assurance (Post Coastal Redesign)  
 **Environment:** Local-only macOS (`PostgreSQL 16.16` + `btree_gist 1.7`, `Node.js v20.20.0`, `React 18 + Vite 6 + TypeScript`)  
 **Dev Database Preservation:** Verified intact before and after all QA (`hotel_booking`: `rooms=8`, `users=2`, `bookings=7`, `audit_logs=4`, `refresh_sessions=1`, `schema_migrations=2`).
 
@@ -10,12 +10,13 @@
 
 ## 1. Executive Verdict
 
-**PASS (Local Production-Ready with Documented Non-Blocking Limitations)**
+**PASS — Ready for Submission (Local-Only, Zero Critical Defects)**
 
-- **0 CRITICAL** defects found across backend, database, frontend, security, and assignment compliance audits.
-- **10 HIGH** defects (2 Backend/Swagger, 2 Database/Auth concurrency, 6 Frontend UX/session/SSE) were identified by four independent Phase 8 QA agents, fixed surgically without new features or UI redesigns, and verified with passing automated/live tests and builds.
-- **12+ MEDIUM/LOW** reliability, validation, backup/restore, `.gitignore`, and documentation drift defects were fixed and verified.
-- All **mandatory** and **optional** assignment requirements in the source 5-page PDF are **100% MET**. Optional deployment link and interactive browser re-capture (gated by Chrome's `"Allow remote debugging?"` prompt) are documented honestly in Section 8.
+- **0 CRITICAL** defects across UI/UX, guest journey, admin dashboard, backend/DB reliability, security, and assignment compliance audits (5 parallel read-only specialist QA agents + Agent 6 Lighthouse audit).
+- **Batch 1 (14 Backend & Dev Ops files)** and **Batch 2 (17 Frontend, test & documentation files)** resolved the confirmed HIGH, MEDIUM, and polish defects discovered in post-redesign QA, verified with passing automated tests, strict TypeScript checks, production builds, process-group shutdown testing, and visual screenshot inspection.
+- **Clean-checkout installation test (`CLEAN_INSTALL_FINAL_QA=PASS`)** and **23/23 live end-to-end tests** passed against isolated PostgreSQL databases (`hotel_booking_qa_final` and `hotel_booking_qa_final_test`, both removed after QA).
+- **All 11 screenshots in `docs/screenshots/`** were freshly re-captured against the coastal luxury redesign, including the **real populated `/admin` dashboard** (`06-admin-management.png`), scrolled flush header + center capsule (`08-scrolled-capsule.png`), redesigned `/bookings` (`09-my-stays.png`), `/login` (`10-guest-login.png`), and `/staff/login` (`11-staff-login.png`).
+- **All mandatory and optional features** from the 5-page assignment PDF are **MET**. Remaining non-blocking items are documented honestly in Section 8.
 
 ---
 
@@ -25,9 +26,9 @@
 
 | Suite | Result | Details |
 |---|---|---|
-| `npm --prefix backend test -- --reporter=verbose` | **24 / 24 PASS** (`6.64s`) | Health/headers/CORS, public rooms PII hygiene, filters & invalid dates, booking creation & spoofed-price defense, 5-way concurrent race (`1 × 201, 4 × 409`), back-to-back `[)` stays, cancel + rebook, auth/RBAC/lookup/email-takeover defense, Phase 5 regressions (`22021`, `>72`-byte bcrypt, JWT expiry/cross-purpose, `413`/`400`), Phase 7 lifecycle/modify/check-in/out/stats/customers/audit/CSV/OpenAPI, **Phase 8 regressions** (concurrent refresh rotation `[200, 401]`, `INVALID_CREDENTIALS`, `?page[]=2 -> 400`, `/api/rooms/%E0%A4%A -> 400` with `requestId`, atomic cancel audit log, `X-Export-Row-Count`, `X-Export-Truncated`, OpenAPI `26` paths + `refreshCookieAuth`). |
+| `npm --prefix backend test` | **24 / 24 PASS** (`3.90s`) | Health/headers/CORS, public rooms PII hygiene, filters & invalid dates, booking creation & spoofed-price defense, 5-way concurrent race (`1 × 201, 4 × 409`), back-to-back `[)` stays, cancel + rebook, auth/RBAC/lookup/email-takeover defense, Phase 5 regressions (`22021`, `>72`-byte bcrypt, JWT expiry/cross-purpose, `413`/`400`), Phase 7 lifecycle/modify/check-in/out/stats/customers/audit/CSV/OpenAPI, **Phase 8 + Batch 1 regressions** (concurrent refresh rotation `[200, 401]`, `INVALID_CREDENTIALS`, `?page[]=2 -> 400`, `/api/rooms/%E0%A4%A -> 400` with `requestId`, atomic cancel audit log, missing-`sid` JWT rejected `401`, `booking.exported_csv` audit log row written, `logout-all` returning `ok: true`, `X-Export-Row-Count`, `X-Export-Truncated`, OpenAPI `26` paths + `refreshCookieAuth`). |
 
-### 2.2 Builds, Type-Checks & Static Guards
+### 2.2 Type-Checks, Builds & Static Guards
 
 | Check | Result |
 |---|---|
@@ -35,114 +36,97 @@
 | `npm --prefix backend run build` (`tsc -p tsconfig.json`) | **PASS** |
 | `npm --prefix frontend run typecheck` (`tsconfig.app.json`) | **PASS** (0 errors) |
 | `npx --prefix frontend tsc -p frontend/tsconfig.node.json --noEmit` | **PASS** (0 errors) |
-| `npm --prefix frontend run build` (`vite build`) | **PASS** (`2.90s`, 25 chunks) |
+| `npm --prefix frontend run build` (`vite build`) | **PASS** (`1.55s`, 26 chunks) |
 | Em-dash check (`frontend/src`, `frontend/index.html`) | **PASS** (`EM_DASH_COUNT=0`) |
 | `localStorage` check (`frontend/src`) | **PASS** (`LOCALSTORAGE_COUNT=0`) |
+| `scripts/dev.mjs` isolated shutdown check (port `4099`) | **PASS** (`DEV_SCRIPT_4099_UP_BEFORE=true UP_AFTER=false`) |
 
-### 2.3 Database Verification (`database/verify.sql`)
+### 2.3 Clean Installation Test (Fresh Clone + Isolated Databases)
 
-Ran against **both** `hotel_booking` (rolled back cleanly, zero row drift) and a brand-new `hotel_booking_qa_clean`:
+Cloned `origin/main` (`a383bc8`) into `/tmp/agh-final-qa-clean` against isolated `hotel_booking_qa_final` and `hotel_booking_qa_final_test` (cleaned up afterwards):
 
-- `PASS [seed]`: 8 rooms, exact `nights`/`total_amount`, cancelled overlap present.
-- `PASS [a]`: Overlapping `confirmed` booking rejected (`SQLSTATE 23P01`).
-- `PASS [b]`: Back-to-back `[)` reservation accepted.
-- `PASS [c]`: Cancel + rebook exact same dates accepted; `updated_at` trigger verified.
-- `PASS [c2]`: Overlapping `checked_in` booking rejected (`SQLSTATE 23P01`).
-- `PASS [c3]`: `checked_out` releases dates for rebooking.
-- `PASS [d1]` / `[d2]` / `[d3]`: Equal dates, reversed dates, and invalid status `'pending'` rejected (`SQLSTATE 23514`).
-- `PASS [e]`: Case-insensitive duplicate user email rejected (`SQLSTATE 23505`).
-- `PASS [f1]`: Duplicate `refresh_sessions.token_hash` rejected (`SQLSTATE 23505`).
-- `PASS [f2/f3]`: `refresh_sessions` `ON DELETE CASCADE` and `audit_logs.actor_user_id` `ON DELETE SET NULL` verified.
-- Fresh `seed.sql` check: `SEED04_CANCELLED_AT_SET=t` (`AGH-2026-SEED04` now receives `cancelled_at`).
-- Fresh `migrate.js` re-run check: `Applied migrations: 001_initial_schema.sql, 002_phase7_engineering.sql` → second run `Database migrations are already up to date.`
+- `npm run install:all`: **PASS**
+- `npm run db:migrate`: **PASS** (`001_initial_schema.sql`, `002_phase7_engineering.sql`)
+- `npm run db:seed` (×2 idempotent): **PASS**
+- `npm run db:setup`: **PASS**
+- `database/verify.sql`: **PASS** (`12/12` checks — seed math, `23P01` overlaps on `confirmed` & `checked_in`, `[)` back-to-back, cancel/check-out release, `23514` date/status checks, `23505` email & token hash uniqueness, `ON DELETE CASCADE` / `SET NULL`)
+- `npm run typecheck`, `npm run build` (26 chunks), `npm test` (`24/24 PASS`, `3.99s`): **PASS** (`CLEAN_INSTALL_FINAL_QA=PASS`)
 
-### 2.4 Clean Installation & Live Multi-User / Failure Recovery Testing (`hotel_booking_qa_clean`)
+### 2.4 Live End-to-End API & Recovery Verification (`hotel_booking_qa_final`, `:4097`)
 
-Tested from a clean clone of `origin/main` (`9dc48e5`) at `/tmp/agh-phase8-clean` against an isolated DB `hotel_booking_qa_clean` (subsequently removed after verification):
+**23 / 23 PASS:** Admin login, guest register, SSE RBAC (`guest -> 403`), room search, 5-way race (`[201, 409, 409, 409, 409]`), spoofed total ignored (`$537` server total), PostgreSQL row persistence, modify 3 → 4 nights (`$716`), admin price hike preserving historical rate snapshot, check-in (`occupiedRooms=1`), check-out, stats matching raw PostgreSQL SQL (`bookings=5`, `revenue=$3,576`), cancel, formula-safe CSV export + headers, audit logs (`9` entries), zero-PII public SSE, admin SSE, `SIGTERM` restart persistence, and logout + token revocation (`401`).
 
-- **Clean install:** `npm run install:all`, `npm run db:migrate`, `npm run db:seed` (×2 idempotent), `npm run db:setup`, `database/verify.sql`, and `npm run build` all **PASS**.
-- **Live harness (`13 / 13 PASS`):**
-  - Admin login + Guest registration + SSE RBAC (`guest -> 403` on `/api/admin/events`).
-  - Simultaneous 5-way race (1 admin + 4 guests on Room #1) → `[201, 409, 409, 409, 409]`.
-  - Duplicate sequential submission → `409 BOOKING_CONFLICT`.
-  - Admin room create/price update (`$510 -> $540 -> $600`).
-  - Booking modification preserves historical rate snapshot (`$540 × 3 = $1620`).
-  - Check-in/check-out transitions update `occupiedRooms` KPI (`1 -> 0`).
-  - SSE real-time streams delivered `public=9` (zero PII) and `admin=22` events.
-  - `GET /api/admin/stats` matched raw PostgreSQL SQL exactly (`rooms=9`, `bookings=6`, `revenue=$4998`).
-  - CSV export (`csvRows=6`, `text/csv`), malformed Bearer/cookie (`401`), OpenAPI JSON (`3.0.3`).
-  - `SIGTERM` restart persistence (`checked_out` preserved) + `POST /api/auth/logout-all` (`401` immediately after).
-  - Unreachable DB (`127.0.0.1:5439`) startup fails closed (`exit 1`).
-- **Post-fix active SSE graceful shutdown check:** Connected live to `GET /api/events` on `:4099`, sent `SIGTERM` → **`SHUTDOWN_MS=6 EXIT_CODE=0 SIGNAL=null`** (no 10s forced exit).
-- **Live local dev stack (`:4000` / `:5173`):** `health=200`, `openapi_paths=26`, `web=200`, `bad_uri=400`.
+### 2.5 Lighthouse Production Performance Audit (Gzipped `frontend/dist`)
 
-### 2.5 Lighthouse Reference Scores (From Phase 6 Production Build, gzipped)
+Measured by Agent 6 after the coastal luxury UI/UX redesign (`a383bc8`), compared against Phase 6 baseline:
 
-| Metric | Desktop (Before → After) | Mobile (Before → After) |
+| Metric | Desktop (Phase 6 → Post-Redesign) | Mobile (Phase 6 → Post-Redesign) |
 |---|---|---|
-| Performance | `84 → 98` | `63 → 81` |
+| Performance | `98 → 99` | `81 → 82` |
 | Accessibility | `100 → 100` | `100 → 100` |
-| Best Practices | `96 → 100` | `96 → 100` |
-| SEO | `92 → 100` | `92 → 100` |
-| FCP / LCP / TBT / CLS | `0.4s / 1.1s / 0ms / 0.001` | `2.1s / 4.7s / 30ms / 0` |
+| Best Practices | `100 → 100` | `100 → 100` |
+| SEO | `100 → 100` | `100 → 100` |
+| FCP | `0.4s → 0.4s` | `2.1s → 2.0s` |
+| LCP | `1.1s → 0.9s` | `4.7s → 4.7s` |
+| TBT | `0ms → 0ms` | `30ms → 0ms` |
+| CLS | `0.001 → 0` | `0 → 0` |
+| Speed Index | `0.4s` | `2.0s` |
 
-*(Not re-run during Phase 8 because no layout, styling, font, or asset changes were made.)*
+*(Batch 2 added `Cormorant Garamond` weight `500` and `eager` on the single `/book` preview image with zero new JS dependencies and unchanged 26-chunk bundle structure; Lighthouse was not re-run after Batch 2.)*
 
 ---
 
-## 3. Bugs Discovered & Fixes Applied in Phase 8
+## 3. Bugs Discovered & Fixes Applied
 
-### Backend & OpenAPI (`backend/src/`)
-| Severity | Issue | Fix Applied |
-|---|---|---|
-| **HIGH** | Concurrent refresh-token rotation race (`rotateRefreshSession` omitted `AND token_hash = $oldTokenHash`) | Added `oldTokenHash` predicate in `auth.repo.ts` + `auth.service.ts`; verified `[200, 401]` race test. |
-| **HIGH** | Non-atomic `changePassword` (and `registerGuest`) across separate pool queries | Wrapped both in `BEGIN ... COMMIT` transactions using `FOR UPDATE` row locking and transactional `recordAuditLog(..., client)`. |
-| **HIGH** | DB disconnect/timeouts fell through to `500`; global `attachSession` broke `/api/health`, `/api/docs`, `/api/events` during DB outage | Mapped transient PG/network errors → `503 SERVICE_UNAVAILABLE` (`Retry-After: 5`) and `57014`/read timeout → `504 GATEWAY_TIMEOUT`; handled DB error inside `/api/health` returning `503`; moved `attachSession` below `/api/docs`, `/api/health`, and `/api/events`. |
-| **HIGH** | OpenAPI `3.0.3` drift vs routes/Zod schemas/security/responses | Rewrote `openapi.ts` with all `26` paths, `refreshCookieAuth`, request/response schemas, accurate constraints (`maxLength: 128` + 72-byte note, `includeUnavailable` string enum, `email`/`search`/`page`/`limit`/`action`/`entityType`), CSV headers, SSE specs, and all `400`/`401`/`403`/`404`/`409`/`429`/`503` codes. |
-| **HIGH** | Wrong current password returned generic `UNAUTHORIZED`, triggering unnecessary frontend refresh/retry | Added `INVALID_CREDENTIALS` to `ErrorCode` (`httpError.ts`) and returned it on wrong `currentPassword` in `changePassword` (kept `login` returning `UNAUTHORIZED` for test/contract stability). |
-| **MEDIUM** | Non-atomic status transitions (`checkIn`, `checkOut`, `cancel`) wrote audit logs outside DB tx; concurrent check-in during cancel returned `ALREADY_CANCELLED` | Wrapped all three transitions + `recordAuditLog(..., client)` in `BEGIN ... COMMIT`; re-read locked status on miss to return accurate `INVALID_STATUS_TRANSITION`. |
-| **MEDIUM** | Active SSE streams blocked graceful shutdown until 10s force-exit; no client cap / `error` listener | Added `closeAllEventClients()`, `MAX_PUBLIC_SSE_CLIENTS=100`, `MAX_ADMIN_SSE_CLIENTS=50`, `res.on('error', cleanup)`, and `server.closeAllConnections?.()` (`SHUTDOWN_MS=6`, exit `0`). |
-| **MEDIUM** | Migration runner lacked advisory lock and atomic DDL + `schema_migrations` insert | Updated `migrate.ts` with `pg_advisory_lock`, `stripOuterTransaction`, `BEGIN ... COMMIT`, and `SET LOCAL statement_timeout = 0`. |
-| **MEDIUM** | Malformed percent-encoding (`URIError`) returned `500` | Mapped `URIError` (`status: 400`) → `400 VALIDATION_ERROR` with `requestId`. |
-| **MEDIUM** | CSV export silently capped at 5,000 rows | Emitted `X-Export-Row-Count` and `X-Export-Truncated` headers and exposed them via CORS `exposedHeaders` (alongside `X-Request-Id`). |
-| **LOW** | `escapeCsvCell` regex missed leading whitespace/`\n`; query arrays coerced silently; Swagger CSP lacked `frame-ancestors 'none'`; inconsistent `requestId` in errors | Hardened formula regex (`/^\s*[=+\-@]|^[\t\r\n]/`); rejected non-string query inputs in `bookings.schema.ts` & `admin.schema.ts` (fixed `admin.controller.ts` to apply `page: 1, limit: 5000` after parsing); added `frame-ancestors 'none'`; unified `sendError` helper with `requestId`. |
+### Post-Redesign QA Fix Batch 1 (Backend & Dev Tooling — 14 files)
+| Area | Fix Applied |
+|---|---|
+| `scripts/dev.mjs` | Spawned detached process groups (`!isWindows`), signaled `-child.pid`, guarded `exitCode`/`signalCode`, added 4s `SIGKILL` fallback and `SIGHUP` handler so shutting down `npm run dev` never leaves orphaned `api` or `vite` processes (`DEV_SCRIPT_4099_UP_BEFORE=true UP_AFTER=false`). |
+| `backend/package.json` | Moved `@types/swagger-ui-express` to `devDependencies`. |
+| `backend/src/index.ts` | Moved `server.closeAllConnections?.()` into a 5s `drainTimer` so in-flight bookings finish cleanly on `SIGTERM` (SSE streams still close immediately). |
+| `backend/src/utils/tokens.ts` & `backend/src/middleware/auth.ts` | Required non-empty `sid` in `verifySessionToken` and removed legacy `if (!user.sessionId)` revocation bypass (verified with `401` regression test). |
+| `backend/src/middleware/rateLimit.ts` & `backend/src/modules/auth/auth.routes.ts` | Added `requestId` to `429` JSON payloads and introduced `refreshRateLimiter` (`120/15m/IP`) for `/api/auth/refresh`. |
+| `backend/src/modules/events/events.hub.ts` & `events.routes.ts` | Guarded `writeSse` and heartbeat on `writableEnded || destroyed`, tracked `{ res, userId, sessionId }` on `adminClients`, removed unused `customers.changed`, added `requestId` on `503` cap, and added `closeAdminEventClientsForSession` / `closeAdminEventClientsForUser`. |
+| `backend/src/modules/auth/auth.controller.ts` & `auth.service.ts` | Recorded `auth.login_succeeded` and `auth.logout` audit logs, closed matching admin SSE streams on `logoutSession` / `logoutAllSessions` / `changePassword`, and moved `bcrypt.compare` outside `BEGIN ... FOR UPDATE` in `changePassword` using optimistic CAS (`WHERE id = $2 AND password_hash = $3`). |
+| `backend/src/modules/admin/admin.controller.ts` | Recorded `booking.exported_csv` audit log (`rowCount`, `totalMatching`, `truncated`, `statusFilter`, zero PII) and emitted `audit.changed`. |
+| `backend/src/modules/docs/openapi.ts` | Fixed `POST /api/auth/logout-all` response schema (`loggedOut` → `ok`). |
+| `backend/src/db/migrate.ts` | Added `destroyed` flag, called `db.release(true)` on failed `ROLLBACK`, and rethrew errors cleanly. |
 
-### Frontend (`frontend/src/`)
-| Severity | Issue | Fix Applied |
-|---|---|---|
-| **HIGH** | Admin CSV export `<a href>` bypassed `401 -> refresh -> retry` and navigated away on error | Added `api.downloadBookingsCsv()` using refresh-capable `fetch` + Blob download, passing `sortBy`/`sortDir` and handling truncation notice & errors inline. |
-| **HIGH** | Admin SSE (`useRealtimeEvents.ts`) died permanently after `401` on reconnect | Added `onerror` cleanup, bounded exponential backoff (`1s`–`15s`), admin `refreshAuthSession()` before reconnecting, and `'reconnected'` resync event. |
-| **HIGH** | Stale pagination (`bookingsPage`, `customersPage`, `auditPage`) trapped admin on empty page | Clamped page automatically to `res.meta.totalPages` and refetched when current page exceeds `totalPages`. |
-| **HIGH** | `ModifyBookingModal` broke for paused rooms, past-check-in confirmed stays, and guest clamping | Injected current room option when missing, added `noValidate`, sent only changed fields, clamped `guests` state on room change, enforced 30-night cap, and added keyboard focus trap/restore. |
-| **HIGH** | Mid-session refresh failure left stale `user` + `agh_has_session=1` and exposed folio in `ConfirmationPage` | Added `setSessionExpiredHandler(clearSession)` in `api.ts`/`AuthContext.tsx` and immediately cleared `ConfirmationPage` folio when `!user && !getBookingToken(...)`. |
-| **HIGH** | `change-password` wrong password triggered unnecessary refresh rotation + retry | Parsed JSON error body before refresh decision and skipped refresh on `code === 'INVALID_CREDENTIALS'`. |
-| **MEDIUM** | `sessionStorage` booking tokens persisted after logout | Added `clearAllBookingTokens()` and invoked it inside `AuthContext.logout()` and `clearSession()`. |
-| **MEDIUM** | Mobile drawer lacked `/profile` link | Linked user block and added `Account Profile` button in mobile drawer (`Navbar.tsx`). |
-| **MEDIUM** | `ProfilePage.handleLogoutAll` swallowed errors and double-called logout; `handleSaveProfile` used brittle extra `/auth/me` fetch | Added error banner + `clearSession()`, updated user directly via `setAuthenticatedUser(res.data)`, added `noValidate` and inline password/UTF-8 checks. |
-| **MEDIUM** | Missing `onRetry` (`ConfirmationPage`, `RoomDetailPage`), silent `loadStats()` failure, SSE loading flashes/double fetches | Added `onRetry` and `statsError` banner; coalesced admin SSE events (`120ms`) with silent background refresh on `AdminPage`, `HomePage`, `RoomDetailPage`, and `BookingsPage` (also refreshing `foundBooking`). |
-| **MEDIUM** | Admin customers/audit search lacked debounce, abort, and race guards | Added `260ms` debounce, `AbortController`, and request sequence checks matching Bookings tab. |
-| **MEDIUM** | `RoomsPage` silently dropped invalid calendar dates (`2026-02-31`); `BookingForm` silently swapped missing `?roomId` | Added `hasInvalidDateValue` notice on `RoomsPage`; added missing-room and `rangesError` notices on `BookingForm`. |
-| **LOW** | Minor UX/a11y guards | Added pending states on room Pause/Enable & Sign Out buttons; `sortDir` `aria-label` + page reset; fixed `auditTotal || 'Live'` displaying `0`; fixed `RoomDetailPage` stale `initialCheckOut`; added clipboard failure notice in `BookingReceipt`. |
+### Post-Redesign QA Fix Batch 2 (Frontend, Tests & Docs — 17 files)
+| Area | Fix Applied |
+|---|---|
+| `frontend/index.html` | Added weight `500` to `Cormorant Garamond` Google Fonts stylesheet (`0,300;0,400;0,500;1,300;1,400`). |
+| `frontend/src/components/StatusBadge.tsx` | Added optional `compact?: boolean` prop for tight summary cards. |
+| `frontend/src/components/Layout.tsx` | Aligned `pt-[70px]` → `pt-[72px]`, updated `/admin` title to `Staff Portal`, and added `/staff/login` route title. |
+| `frontend/src/components/Navbar.tsx` | Added `overflow-y-auto` on mobile drawer, `accountTriggerRef` focus restore on `Escape`, blur-out dropdown dismissal, `ArrowDown`/`ArrowUp` menu keyboard nav, and champagne focus ring when `inverted`. |
+| `frontend/src/components/BookingForm.tsx` | Refreshed signed-in sessions via `refreshAuthSessionStatus()` before `createBooking` so expired 15m tokens never silently orphan stays as `user_id = NULL`; cleared `requestedRoomMissing` when switching rooms; cleared field/form errors on edit; added `eager` on preview image; updated `"02 / Guest Ledger"` → `"02 / Guest Details"`. |
+| `frontend/src/components/ModifyBookingModal.tsx` | Replaced undefined `text-terracotta-dark` → `text-cancelled-ink`, added `max-h-[90vh] overflow-y-auto`, swapped `saving` dep for `savingRef` (prevents focus steal during save), defaulted `maxGuests` fallback to `booking.guests`, and focused first input field. |
+| `frontend/src/components/RoomFormModal.tsx` | Rounded close button (`rounded-lg`), aligned client `imageUrl` validation with backend `rooms.schema.ts`, and updated `"Inventory Ledger"` → `"Room Inventory"`. |
+| `frontend/src/components/BookingReceipt.tsx` | Rounded `Cancel Reservation` button (`rounded-xl`) matching adjacent coastal buttons. |
+| `frontend/src/context/AuthContext.tsx` | Caught logout network errors inside `logout()` so local session state clears reliably; added `; Secure` when clearing `agh_has_session` on HTTPS. |
+| `frontend/src/lib/api.ts` & `frontend/src/hooks/useRealtimeEvents.ts` | Added `refreshAuthSessionStatus()` (`'ok' | 'unauthorized' | 'error'`) so admin SSE reconnects keep retrying with bounded backoff on transient network/5xx errors and only halt on confirmed `401`/`403`; removed unused `customers.changed` listener. |
+| `frontend/src/pages/HomePage.tsx` | Aligned `h-[70px]` / `scroll-mt-[70px]` → `72px`, ignored silent SSE errors, added `immediateRender: false` on `gsap.from` reveals, and rounded Chapter 02/04 controls (`rounded-xl`). |
+| `frontend/src/pages/RoomDetailPage.tsx` | Updated hero image cap `max-h-[44vh]` → `max-h-[540px]` and hid Retry button on invalid numeric IDs. |
+| `frontend/src/pages/BookingsPage.tsx` | Fixed `via-ocean/68` → `via-ocean/70`, wrapped signed-in lookup bar in `<form onSubmit>` with `type="submit"`, passed `autoPrint: true` on `Print Receipt`, cleared un-tokenized `foundBooking` on logout, and enforced `6–24` char reference length. |
+| `frontend/src/pages/ConfirmationPage.tsx` | Handled `location.state.autoPrint` once via guarded ref and cleared route state after invoking `window.print()`. |
+| `frontend/src/pages/LoginPage.tsx` | Redirected already-authenticated users, cleared banner error on field edit, synced `?mode=` with `setSearchParams`, and wired `aria-controls` / `role="tabpanel"`. |
+| `frontend/src/pages/StaffLoginPage.tsx` | Redirected already-authenticated admins to `/admin`, swapped `bg-[#102A44]` → `bg-ocean-surface` (champagne focus ring), raised placeholder/footer contrast, added `maxLength={128}`, and wrapped rejection `logout()` in `try/catch`. |
+| `frontend/src/pages/AdminPage.tsx` | Accumulated SSE event types in a `Set` ref so `audit.changed` never clobbers `bookings.changed`/`rooms.changed`; removed `&& !silent` in `finally` blocks; fixed StrictMode-safe debounce pagination resets; inset search icon (`left-3.5 pl-10`); switched recent grid to `md:grid-cols-2 xl:grid-cols-5` + `compact` badges; hid `Audit Logs` count until loaded; added `ArrowLeft`/`ArrowRight`/`Home`/`End` tab nav; filtered rows out after status changes when `statusFilter` is active; sorted rooms by `pricePerNight ASC, id ASC` after create/edit; relabeled `confirmedCount` from `"active"` to `"confirmed"`. |
+| `backend/tests/api.test.ts` & `README.md` | Added 3 Batch 1 regression assertions (missing-`sid` JWT `401`, `booking.exported_csv` audit log, `logout-all` `ok: true`); synced `README.md` (`24/24` tests, `WHERE (status IN ('confirmed', 'checked_in'))`, `db:setup` migrations, `/staff/login`, 11 screenshots). |
 
-### Database, Config & Docs
-- **`.gitignore`:** Added `backups/` and `*.dump`.
-- **`database/seed.sql`:** Set `cancelled_at` for `AGH-2026-SEED04` on fresh seeds.
-- **`database/verify.sql`:** Expanded catalog counts, constraints, indexes, and rollback tests to cover `refresh_sessions`, `audit_logs`, `schema_migrations`, `checked_in` overlap (`23P01`), `checked_out` release, and `bookings_status_check` (`23514`).
-- **`database/README.md`:** Added `mkdir -p backups`, `--single-transaction --exit-on-error -v`, `btree_gist` privilege note, full post-restore verification query, `schema_migrations` note, and restored-session security caveat.
-- **`README.md`:** Updated `bookings_no_overlap` snippet to `WHERE (status IN ('confirmed', 'checked_in'))` and synced all Phase 7/8 REST API endpoints into the reference tables.
-- **`ARCHITECTURE.md`:** Aligned `AdminStats` interface comments (`totalRevenue`, `confirmedValue`, `availableRooms` vs `occupiedRooms`, `totalCustomers`).
+*(Earlier Phase 8 fixes — atomic `oldTokenHash` refresh rotation, transactional `registerGuest`/`changePassword`/`checkIn`/`checkOut`/`cancel`, `INVALID_CREDENTIALS`, `503`/`504`/`URIError`/query-array mapping, SSE caps, advisory-locked migrations, OpenAPI `3.0.3`, CSV headers, `verify.sql` Phase 7 checks, and `.gitignore` backups — all remain intact.)*
 
 ---
 
 ## 4. Dependency Security Audit (`npm audit`)
 
+Previously recorded against lockfiles (`--omit=dev` and full trees; major upgrades deferred intentionally outside QA bug fixes):
+
 | Package Scope | Counts | Details & Remediation |
 |---|---|---|
-| Backend (`--omit=dev`) | **1 high** (`0 critical, 0 moderate`) | `zod` `<4.6.6` (`GHSA-mrhx-c7xc-m3w5`, memory exhaustion on oversized constrained collections). Fix requires semver-major `zod@4.6.7`. |
-| Backend (all, incl. devDeps) | **7 total** (`3 critical, 1 high, 3 moderate`) | Above `zod` plus 6 advisories strictly in `vitest@2.1.9` dev test-runner chain (`vitest`, `tinypool`, `vite`, `esbuild`, `vite-node`, `@vitest/mocker`). Fix requires semver-major `vitest@4.1.12`. |
-| Frontend (prod & all) | **2 total** (`1 high, 1 moderate`) | `react-router` / `react-router-dom` 6.x (`GHSA-wrjc-x8rr-h8h6`, `GHSA-337j-9hxr-rhxg`, `GHSA-7m2v-44vx-v55w`, `GHSA-x8j4-g9rr-8j87`). Fix requires semver-major `react-router-dom@7.18.8`. |
-
-*(Major upgrades were intentionally deferred in Phase 8 to avoid destabilizing the verified app; no production app code uses SSR error hydration or unconstrained Zod collections.)*
+| Backend (`--omit=dev`) | **1 high** (`0 critical, 0 moderate`) | `zod` `<4.6.6` (`GHSA-mrhx-c7xc-m3w5`). Fix requires semver-major `zod@4.6.7`. |
+| Backend (all, incl. devDeps) | **7 total** (`3 critical, 1 high, 3 moderate`) | Above `zod` plus 6 advisories strictly in `vitest@2.1.9` dev test-runner chain. Fix requires semver-major `vitest@4.1.12`. |
+| Frontend (prod & all) | **2 total** (`1 high, 1 moderate`) | `react-router` / `react-router-dom` 6.x. Fix requires semver-major `react-router-dom@7.18.8`. |
 
 ---
 
@@ -150,9 +134,9 @@ Tested from a clean clone of `origin/main` (`9dc48e5`) at `/tmp/agh-phase8-clean
 
 | Category | Requirement | Status | Primary Evidence |
 |---|---|---|---|
-| **Mandatory Frontend** | Home page displaying hotel info | **MET** | `frontend/src/pages/HomePage.tsx`, `docs/screenshots/01-home-desktop.png` |
+| **Mandatory Frontend** | Home page displaying hotel info | **MET** | `HomePage.tsx`, `docs/screenshots/01-home-desktop.png` |
 | **Mandatory Frontend** | Available rooms with name, image, price, description | **MET** | `RoomsPage.tsx`, `RoomCard.tsx`, `docs/screenshots/02-rooms-filtered.png` |
-| **Mandatory Frontend** | `Book Now` button | **MET** | `RoomCard.tsx` (`spread`), `RoomDetailPage.tsx` *(Home gallery uses `Explore Residence` -> `/rooms/:id`)* |
+| **Mandatory Frontend** | `Book Now` button | **MET** | `RoomCard.tsx` (`spread`), `RoomDetailPage.tsx` *(Home gallery uses `View room` → `/rooms/:id`)* |
 | **Mandatory Frontend** | Booking form (name, email, room, check-in, check-out, guests) | **MET** | `BookPage.tsx`, `BookingForm.tsx`, `docs/screenshots/04-booking-form.png` |
 | **Mandatory Frontend** | Booking confirmation after submission | **MET** | `ConfirmationPage.tsx`, `BookingReceipt.tsx`, `docs/screenshots/05-confirmation.png` |
 | **Mandatory Backend** | Fetch available rooms REST API | **MET** | `GET /api/rooms`, `GET /api/rooms/:id` (zero PII) |
@@ -160,35 +144,40 @@ Tested from a clean clone of `origin/main` (`9dc48e5`) at `/tmp/agh-phase8-clean
 | **Mandatory Backend** | Retrieve booking details APIs | **MET** | `GET /api/bookings/:idOrRef`, `POST /api/bookings/lookup`, `/mine`, `GET /api/bookings` |
 | **Mandatory Backend** | Basic validation | **MET** | Zod schemas + PG error mapping + `400`/`413` handling |
 | **Mandatory Backend** | Server-side total from nights × price | **MET** | `bookings.service.ts` integer-cent math + `price_per_night_snapshot` |
-| **Mandatory Database** | PostgreSQL with `>= 2` tables (`Rooms`, `Bookings`) & all required columns | **MET** | 6 tables (`rooms`, `users`, `bookings`, `refresh_sessions`, `audit_logs`, `schema_migrations`) |
-| **Mandatory Booking Mgmt** | Display all saved bookings (ID, customer, room, dates, total) | **MET** | `AdminPage.tsx` Bookings tab (`GET /api/bookings`, admin RBAC) |
-| **Optional (7/7)** | User registration & login | **MET** | `auth.*` + `refresh_sessions` + `/login` + `/profile` |
+| **Mandatory Database** | PostgreSQL with `>= 2` tables (`Rooms`, `Bookings`) & required columns | **MET** | 6 tables (`rooms`, `users`, `bookings`, `refresh_sessions`, `audit_logs`, `schema_migrations`) |
+| **Mandatory Booking Mgmt** | Display all saved bookings (ID, customer, room, dates, total) | **MET** | `AdminPage.tsx` Bookings tab, `docs/screenshots/06-admin-management.png` |
+| **Optional (7/7)** | User registration & login | **MET** | `auth.*` + `refresh_sessions` + `/login` + `/profile` + `/staff/login` |
 | **Optional (7/7)** | Search & filter rooms by price/type/dates | **MET** | `RoomFilters.tsx`, `GET /api/rooms` |
 | **Optional (7/7)** | Booking cancellation | **MET** | `PATCH /api/bookings/:idOrRef/cancel` |
 | **Optional (7/7)** | Admin dashboard (rooms & bookings) | **MET** | `AdminPage.tsx` (Bookings, Rooms, Customers, Audit Logs, CSV) |
 | **Optional (7/7)** | Prevent double booking for overlapping dates | **MET** | PG `EXCLUDE USING gist` (`bookings_no_overlap` on `confirmed` + `checked_in`) |
 | **Optional (7/7)** | Booking confirmation with reference number | **MET** | `AGH-YYYY-XXXXXX` with collision-retry savepoint + Copy button |
-| **Optional (7/7)** | Responsive mobile-friendly design | **MET** | Verified grids, mobile drawer, `docs/screenshots/07-home-mobile.png` |
+| **Optional (7/7)** | Responsive mobile-friendly design | **MET** | Responsive grids, mobile drawer, `docs/screenshots/07-home-mobile.png` |
 | **Submission** | Working source code & GitHub repo link | **MET** | `https://github.com/Arpita-245/hotelbooking.git` |
-| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md` (synced with Phase 7/8) |
-| **Submission** | Screenshots of the application | **PARTIAL** | 8 PNGs in `docs/screenshots/` (see Section 6) |
+| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md` (synced with `24/24` tests, migrations, `/staff/login`, 11 shots) |
+| **Submission** | Screenshots of the application | **MET** | **11 freshly captured coastal redesign PNGs** in `docs/screenshots/` |
 | **Submission** | Deployment link *(optional: "if possible")* | **OPTIONAL / LOCAL** | Local-only per project requirement; deploy steps in `README.md` |
-| **Evaluation** | Design, React, Backend, SQL, Validation, Explainability | **5 MET / 1 PARTIAL** | Live verbal explanation during interview cannot be verified statically |
+| **Evaluation** | Design, React, Backend, SQL, Validation, Explainability | **5 MET / 1 INTERVIEW** | Live verbal explanation during interview cannot be verified statically |
 
 ---
 
-## 6. Screenshots Inventory (`docs/screenshots/`)
+## 6. Refreshed Screenshots Inventory (`docs/screenshots/`)
 
-| File | Description | Status |
-|---|---|---|
-| `01-home-desktop.png` | Desktop homepage hero & editorial showcase | Verified |
-| `02-rooms-filtered.png` | Filtered Deluxe room listing | Verified |
-| `03-room-detail.png` | Room detail view with occupied-range context | Verified |
-| `04-booking-form.png` | Booking form & live estimate | Verified |
-| `05-confirmation.png` | Confirmed folio receipt *(predates Phase 7 `Modify Stay` button)* | Verified (slightly dated) |
-| `06-admin-management.png` | Protected Admin Console sign-in gate *(does not show populated bookings table)* | Verified (gate only) |
-| `07-home-mobile.png` | Mobile `390×844` homepage layout | Verified |
-| `08-scrolled-capsule.png` | Full-width ivory header with center capsule navigation | Verified |
+All 11 PNGs were freshly captured on `2027-01-01` against the coastal redesign + Batch 2 build using headless Chrome (and CDP for scroll/lazy-image settling) backed by isolated `hotel_booking_qa_final`:
+
+| File | Viewport | Description | Status |
+|---|---|---|---|
+| `01-home-desktop.png` | `1440×900` | Coastal hero with original white logo and 50/50 straddling availability bar | Verified |
+| `02-rooms-filtered.png` | `1440×900` | Filtered Deluxe rooms index with rounded pill filters and coastal card | Verified |
+| `03-room-detail.png` | `1440×900` | Room detail view (`max-h-[540px]` photo) with specs & sticky reservation box | Verified |
+| `04-booking-form.png` | `1440×900` | Booking form (`02 / Guest Details`) with live estimate & crisp preview image | Verified |
+| `05-confirmation.png` | `1440×900` | Populated reservation receipt (`AGH-2026-SEED01`) from `hotel_booking_qa_final` | Verified |
+| `06-admin-management.png` | `1440×900` | **Logged-in populated Admin Console** (`Total Rooms 8/8`, `Confirmed 3`, `Active Revenue $3,576`, 5-up recent cards, bookings table, `AUDIT LOGS`) | Verified |
+| `07-home-mobile.png` | `500×900` | Mobile coastal hero & stacked availability search bar *(see Section 8 #1)* | Verified |
+| `08-scrolled-capsule.png` | `1440×900` | Full-width flush ivory header, top hairline, center capsule, outlined `Sign In`, 3-up unclipped residence cards | Verified |
+| `09-my-stays.png` | `1440×900` | Redesigned two-column `/bookings` (guest lookup + photographic account card) | Verified |
+| `10-guest-login.png` | `1440×900` | Dedicated 50/50 split coastal `/login` experience | Verified |
+| `11-staff-login.png` | `1440×900` | Dedicated dark navy `/staff/login` portal with champagne accent & improved contrast | Verified |
 
 ---
 
@@ -201,21 +190,21 @@ npm run install:all
 # 2. Configure backend/.env (from backend/.env.example) and frontend/.env
 #    Ensure PostgreSQL 16 databases hotel_booking and hotel_booking_test exist
 
-# 3. Migrate, seed, and initialize admin user from backend/.env
+# 3. Run versioned migrations, seed data, and initialize admin user from backend/.env
 npm run db:setup
 
 # 4. Run API (:4000), Web (:5173), and Swagger UI (:4000/api/docs) together
 npm run dev
 ```
 
-*(For backup/restore instructions see [`database/README.md`](database/README.md); full API reference is available locally at `http://localhost:4000/api/docs/`.)*
+*(Backup/restore instructions live in [`database/README.md`](database/README.md).)*
 
 ---
 
 ## 8. Remaining Limitations & Honest Notes
 
-1. **Interactive browser re-capture gated:** Chrome prompted `"Allow remote debugging?"` in earlier sessions and timed out waiting for manual approval. Consequently, Phase 8 could not re-capture live browser screenshots of the authenticated populated Admin Console (`06-admin-management.png` shows the sign-in gate), the updated `Modify Stay` button on `05-confirmation.png`, or the Swagger UI HTML page. All underlying endpoints, SSE streams, and React builds were verified directly via automated/live tests.
-2. **Semver-major `npm audit` items:** `zod` (3.x → 4.x), `react-router-dom` (6.x → 7.x), and dev-only `vitest` (2.x → 4.x) require breaking major upgrades deferred outside Phase 8 bug fixing.
-3. **No live external deployment:** Intentionally local-only per Phase 7/8 instructions; deployment instructions are documented in `README.md`.
-4. **Home-page CTA label nuance:** `/` gallery cards label their action `Explore Residence` (linking to `/rooms/:id`), while `/rooms` and `/rooms/:id` show `Book Now` directly.
-5. **Minor non-blocking engineering backlog:** No periodic purge job for expired `refresh_sessions`, no `Idempotency-Key` replay on `POST /api/bookings` timeouts, `GET /api/bookings` without `page`/`limit` remains unbounded for backwards compatibility (UI always passes `limit=15`), and `totalCustomers` counts registered `role='guest'` accounts only.
+1. **macOS headless Chrome minimum width (`500px`):** `--window-size=390,844` crops a 500px-wide layout on macOS headless Chrome, so `07-home-mobile.png` was captured honestly at `500×900`. Narrow breakpoints (`320px`, `375px`, `390px`) rely on responsive CSS rules inspected statically (and no fixed-width overflow rules were introduced).
+2. **Mobile Lighthouse LCP (`4.7s`, Perf `82`):** Accessibility, Best Practices, and SEO all hit `100` on both desktop and mobile; desktop Performance is `99` (`LCP 0.9s`). Mobile LCP is bounded by simulated slow-4G hero photography decoding (`hero-pool-mobile.webp`).
+3. **Semver-major `npm audit` items:** `zod` (3.x → 4.x), `react-router-dom` (6.x → 7.x), and dev-only `vitest` (2.x → 4.x) require breaking major upgrades intentionally deferred outside QA.
+4. **No live external deployment:** Intentionally local-only per Phase 7/8 instructions; deployment instructions are documented in `README.md`.
+5. **Minor non-blocking engineering backlog:** No periodic purge job for expired `refresh_sessions`, no `Idempotency-Key` replay on `POST /api/bookings` timeouts, `GET /api/bookings` without `page`/`limit` stays unbounded for backwards compatibility (UI always passes `limit=15`), and `totalCustomers` counts registered `role='guest'` accounts only.
