@@ -52,8 +52,14 @@ const VALID_BOOKING_STATUSES: readonly BookingStatus[] = [
   'cancelled',
 ];
 
+const ADMIN_TABS: readonly AdminTab[] = ['bookings', 'rooms', 'customers', 'audit'] as const;
+
 function parseStatusFilter(value: string): BookingStatus | '' {
   return VALID_BOOKING_STATUSES.includes(value as BookingStatus) ? (value as BookingStatus) : '';
+}
+
+function sortRoomsByRate(list: Room[]): Room[] {
+  return [...list].sort((a, b) => a.pricePerNight - b.pricePerNight || a.id - b.id);
 }
 
 export function AdminPage() {
@@ -65,6 +71,7 @@ export function AdminPage() {
   const [exportingCsv, setExportingCsv] = useState(false);
   const [togglingRoomId, setTogglingRoomId] = useState<number | null>(null);
   const sseTimerRef = useRef<number | null>(null);
+  const sseEventsRef = useRef<Set<string>>(new Set());
 
   // Bookings state (server-side search, filter, sort, pagination)
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -102,6 +109,7 @@ export function AdminPage() {
 
   // Audit logs state
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [auditLoaded, setAuditLoaded] = useState(false);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
@@ -133,26 +141,38 @@ export function AdminPage() {
 
   const isAdmin = user?.role === 'admin';
 
+  const prevSearchRef = useRef(searchTerm);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchTerm);
-      setBookingsPage(1);
+      if (prevSearchRef.current !== searchTerm) {
+        prevSearchRef.current = searchTerm;
+        setBookingsPage(1);
+      }
     }, 260);
     return () => window.clearTimeout(timer);
   }, [searchTerm]);
 
+  const prevCustomersSearchRef = useRef(customersSearch);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedCustomersSearch(customersSearch);
-      setCustomersPage(1);
+      if (prevCustomersSearchRef.current !== customersSearch) {
+        prevCustomersSearchRef.current = customersSearch;
+        setCustomersPage(1);
+      }
     }, 260);
     return () => window.clearTimeout(timer);
   }, [customersSearch]);
 
+  const prevAuditSearchRef = useRef(auditSearch);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedAuditSearch(auditSearch);
-      setAuditPage(1);
+      if (prevAuditSearchRef.current !== auditSearch) {
+        prevAuditSearchRef.current = auditSearch;
+        setAuditPage(1);
+      }
     }, 260);
     return () => window.clearTimeout(timer);
   }, [auditSearch]);
@@ -233,7 +253,7 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === bookingsReqRef.current && !silent) {
+      if (reqId === bookingsReqRef.current) {
         setBookingsLoading(false);
       }
     }
@@ -263,7 +283,7 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === roomsReqRef.current && !silent) {
+      if (reqId === roomsReqRef.current) {
         setRoomsLoading(false);
       }
     }
@@ -307,7 +327,7 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === customersReqRef.current && !silent) {
+      if (reqId === customersReqRef.current) {
         setCustomersLoading(false);
       }
     }
@@ -341,6 +361,7 @@ export function AdminPage() {
           return;
         }
         setAuditLogs(res.data);
+        setAuditLoaded(true);
         setAuditTotal(res.meta?.total ?? res.data.length);
         setAuditTotalPages(nextTotalPages);
       }
@@ -352,7 +373,7 @@ export function AdminPage() {
         );
       }
     } finally {
-      if (reqId === auditReqRef.current && !silent) {
+      if (reqId === auditReqRef.current) {
         setAuditLoading(false);
       }
     }
@@ -395,33 +416,54 @@ export function AdminPage() {
     };
   }, [isAdmin, activeTab, loadAuditLogs]);
 
-  // Real-time SSE sync for admin operations (coalesced silent background refreshes)
+  // Real-time SSE sync for admin operations (accumulates event types so none are clobbered)
   useRealtimeEvents({
     enabled: isAdmin,
     adminStream: true,
     onEvent: (eventType) => {
+      sseEventsRef.current.add(eventType);
       if (sseTimerRef.current !== null) {
         window.clearTimeout(sseTimerRef.current);
       }
       sseTimerRef.current = window.setTimeout(() => {
         sseTimerRef.current = null;
-        if (eventType === 'rooms.changed') {
+        const events = new Set(sseEventsRef.current);
+        sseEventsRef.current.clear();
+
+        const reconnected = events.has('reconnected');
+        const bookingsOrStats =
+          reconnected || events.has('bookings.changed') || events.has('stats.changed');
+        const roomsChanged = reconnected || events.has('rooms.changed');
+        const auditChanged = reconnected || events.has('audit.changed');
+
+        if (bookingsOrStats || roomsChanged) {
           void loadStats();
+        }
+        if (bookingsOrStats) {
+          void loadBookings(true);
+          if (activeTab === 'customers') void loadCustomers(true);
+        }
+        if (roomsChanged) {
           void loadRooms(true);
-          return;
         }
-        if (eventType === 'audit.changed' && activeTab === 'audit') {
+        if (auditChanged && activeTab === 'audit') {
           void loadAuditLogs(true);
-          return;
         }
-        void loadStats();
-        void loadBookings(true);
-        if (activeTab === 'customers') void loadCustomers(true);
-        if (activeTab === 'rooms' && eventType === 'reconnected') void loadRooms(true);
-        if (activeTab === 'audit' && eventType === 'reconnected') void loadAuditLogs(true);
       }, 120);
     },
   });
+
+  const applyBookingUpdate = (updated: Booking) => {
+    const matchesFilter = !statusFilter || updated.status === statusFilter;
+    setBookings((prev) =>
+      matchesFilter
+        ? prev.map((b) => (b.id === updated.id ? updated : b))
+        : prev.filter((b) => b.id !== updated.id),
+    );
+    if (!matchesFilter) {
+      void loadBookings(true);
+    }
+  };
 
   const handleCancelBooking = async () => {
     if (!cancelTarget) return;
@@ -429,7 +471,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const res = await api.cancelBooking(cancelTarget.id);
-      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
+      applyBookingUpdate(res.data);
       flashSuccess(`Booking ${res.data.referenceCode} has been cancelled.`);
       setCancelTarget(null);
       void loadStats();
@@ -446,7 +488,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const res = await api.checkInBooking(booking.id);
-      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
+      applyBookingUpdate(res.data);
       flashSuccess(`Guest checked in for ${res.data.referenceCode}.`);
       void loadStats();
     } catch (err) {
@@ -461,7 +503,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const res = await api.checkOutBooking(booking.id);
-      setBookings((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
+      applyBookingUpdate(res.data);
       flashSuccess(`Guest checked out for ${res.data.referenceCode}. Dates released.`);
       void loadStats();
     } catch (err) {
@@ -478,11 +520,13 @@ export function AdminPage() {
     try {
       if (editingRoom) {
         const res = await api.updateRoom(editingRoom.id, payload);
-        setRooms((prev) => prev.map((r) => (r.id === res.data.id ? res.data : r)));
+        setRooms((prev) =>
+          sortRoomsByRate(prev.map((r) => (r.id === res.data.id ? res.data : r))),
+        );
         flashSuccess(`Updated "${res.data.name}".`);
       } else {
         const res = await api.createRoom(payload);
-        setRooms((prev) => [res.data, ...prev]);
+        setRooms((prev) => sortRoomsByRate([...prev, res.data]));
         flashSuccess(`Created "${res.data.name}".`);
       }
       setRoomModalOpen(false);
@@ -738,7 +782,7 @@ export function AdminPage() {
                 {stats.checkedInBookings} checked in &middot; {stats.checkedOutBookings} completed
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
               {stats.recentBookings.map((recent) => (
                 <Link
                   key={recent.id}
@@ -746,11 +790,11 @@ export function AdminPage() {
                   state={{ booking: recent }}
                   className="rounded-2xl border border-limestone bg-porcelain p-3.5 transition-all hover:-translate-y-0.5 hover:border-teal hover:bg-white hover:shadow-card"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-ocean tabular-nums">
                       {recent.referenceCode}
                     </span>
-                    <StatusBadge status={recent.status} className="px-1.5 py-0.5 text-[10px]" />
+                    <StatusBadge status={recent.status} compact />
                   </div>
                   <p className="mt-1.5 truncate text-xs font-medium text-ocean">
                     {recent.customerName}
@@ -773,18 +817,36 @@ export function AdminPage() {
               { id: 'bookings', label: `Bookings (${stats?.totalBookings ?? bookingsTotal})`, icon: CalendarCheck2 },
               { id: 'rooms', label: `Rooms (${rooms.length})`, icon: BedDouble },
               { id: 'customers', label: `Customers (${stats?.totalCustomers ?? customersTotal})`, icon: Users },
-              { id: 'audit', label: `Audit Logs (${auditTotal > 0 ? auditTotal : auditLogs.length > 0 ? auditLogs.length : '0'})`, icon: History },
+              { id: 'audit', label: auditLoaded ? `Audit Logs (${auditTotal})` : 'Audit Logs', icon: History },
             ] as const
-          ).map((tab) => {
+          ).map((tab, idx) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                id={`admin-tab-${tab.id}`}
                 type="button"
                 role="tab"
+                tabIndex={active ? 0 : -1}
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => {
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') nextIdx = (idx + 1) % ADMIN_TABS.length;
+                  else if (e.key === 'ArrowLeft')
+                    nextIdx = (idx - 1 + ADMIN_TABS.length) % ADMIN_TABS.length;
+                  else if (e.key === 'Home') nextIdx = 0;
+                  else if (e.key === 'End') nextIdx = ADMIN_TABS.length - 1;
+                  if (nextIdx !== null) {
+                    e.preventDefault();
+                    const nextTab = ADMIN_TABS[nextIdx];
+                    if (nextTab) {
+                      setActiveTab(nextTab);
+                      document.getElementById(`admin-tab-${nextTab}`)?.focus();
+                    }
+                  }
+                }}
                 className={`relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors ${
                   active ? 'text-ocean' : 'text-slateink hover:text-ocean'
                 }`}
@@ -814,7 +876,7 @@ export function AdminPage() {
                   </label>
                   <div className="relative">
                     <Search
-                      className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-bronze"
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-bronze"
                       aria-hidden="true"
                     />
                     <input
@@ -823,7 +885,7 @@ export function AdminPage() {
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder="Reference, guest, email, or room"
-                      className="editorial-input-underline pl-6"
+                      className="editorial-input-underline pl-10"
                     />
                   </div>
                 </div>
@@ -1134,10 +1196,7 @@ export function AdminPage() {
                 id="admin-customer-search"
                 type="search"
                 value={customersSearch}
-                onChange={(e) => {
-                  setCustomersSearch(e.target.value);
-                  setCustomersPage(1);
-                }}
+                onChange={(e) => setCustomersSearch(e.target.value)}
                 placeholder="Name, email, or phone"
                 className="editorial-input-underline max-w-sm"
               />
@@ -1177,7 +1236,7 @@ export function AdminPage() {
                             {c.phone ?? 'Not provided'}
                           </td>
                           <td className="px-4 py-3 text-xs text-ocean tabular-nums">
-                            {c.bookingCount} total ({c.confirmedCount} active, {c.cancelledCount} cancelled)
+                            {c.bookingCount} total ({c.confirmedCount} confirmed, {c.cancelledCount} cancelled)
                           </td>
                           <td className="px-4 py-3 font-serif text-lg text-ocean tabular-nums">
                             {formatCurrencyExact(c.totalSpent)}
@@ -1231,10 +1290,7 @@ export function AdminPage() {
                   id="admin-audit-search"
                   type="search"
                   value={auditSearch}
-                  onChange={(e) => {
-                    setAuditSearch(e.target.value);
-                    setAuditPage(1);
-                  }}
+                  onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder="Action, entity ID, actor email, or request ID"
                   className="editorial-input-underline"
                 />
@@ -1334,7 +1390,7 @@ export function AdminPage() {
         <ModifyBookingModal
           booking={modifyTarget}
           onUpdated={(updated) => {
-            setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            applyBookingUpdate(updated);
             flashSuccess(`Booking ${updated.referenceCode} updated.`);
             void loadStats();
           }}
