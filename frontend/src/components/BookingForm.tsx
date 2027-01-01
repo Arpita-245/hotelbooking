@@ -9,7 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api, ApiClientError } from '../lib/api';
+import { api, ApiClientError, refreshAuthSessionStatus } from '../lib/api';
 import { saveBookingToken } from '../lib/bookingTokens';
 import {
   addDaysISO,
@@ -42,12 +42,12 @@ export function BookingForm({
   initialGuests,
   onSuccess,
 }: BookingFormProps) {
-  const { user } = useAuth();
+  const { user, clearSession } = useAuth();
   const today = todayISO();
 
-  const requestedRoomMissing = Boolean(
-    initialRoomId && !rooms.some((r) => r.id === initialRoomId),
-  );
+  const [roomSwitched, setRoomSwitched] = useState(false);
+  const requestedRoomMissing =
+    !roomSwitched && Boolean(initialRoomId && !rooms.some((r) => r.id === initialRoomId));
   const defaultRoomId =
     initialRoomId && rooms.some((r) => r.id === initialRoomId)
       ? initialRoomId
@@ -208,6 +208,19 @@ export function BookingForm({
     setSubmitting(true);
 
     try {
+      if (user) {
+        const status = await refreshAuthSessionStatus();
+        if (status === 'unauthorized') {
+          clearSession();
+          setFormError({
+            code: 'UNAUTHORIZED',
+            message:
+              'Your account session expired. Sign in again to link this stay to your account, or submit again to book as a guest.',
+          });
+          return;
+        }
+      }
+
       const trimmedRequests = specialRequests.trim();
       const response = await api.createBooking({
         roomId: selectedRoom.id,
@@ -304,7 +317,13 @@ export function BookingForm({
                 value={roomId}
                 onChange={(e) => {
                   setRoomId(Number(e.target.value));
+                  setRoomSwitched(true);
                   setFormError(null);
+                  setFieldErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.roomId;
+                    return next;
+                  });
                 }}
                 aria-invalid={Boolean(getFieldError('roomId'))}
                 aria-describedby={getFieldError('roomId') ? 'booking-room-error' : undefined}
@@ -413,6 +432,7 @@ export function BookingForm({
                   value={guests}
                   onChange={(e) => {
                     setGuests(Number(e.target.value));
+                    setFormError(null);
                     setFieldErrors((prev) => {
                       const next = { ...prev };
                       delete next.guests;
@@ -473,7 +493,7 @@ export function BookingForm({
 
         {/* Step 02 */}
         <div className="border-t border-limestone pt-8">
-          <p className="editorial-eyebrow">02 / Guest Ledger</p>
+          <p className="editorial-eyebrow">02 / Guest Details</p>
           <h2 className="mt-2 font-serif text-3xl text-ocean">Primary Guest Details</h2>
 
           <div className="mt-7 space-y-6">
@@ -490,6 +510,7 @@ export function BookingForm({
                   value={customerName}
                   onChange={(e) => {
                     setCustomerName(e.target.value);
+                    setFormError(null);
                     setFieldErrors((prev) => {
                       const next = { ...prev };
                       delete next.customerName;
@@ -522,6 +543,7 @@ export function BookingForm({
                   value={customerEmail}
                   onChange={(e) => {
                     setCustomerEmail(e.target.value);
+                    setFormError(null);
                     setFieldErrors((prev) => {
                       const next = { ...prev };
                       delete next.customerEmail;
@@ -560,7 +582,15 @@ export function BookingForm({
                 rows={3}
                 maxLength={500}
                 value={specialRequests}
-                onChange={(e) => setSpecialRequests(e.target.value)}
+                onChange={(e) => {
+                  setSpecialRequests(e.target.value);
+                  setFormError(null);
+                  setFieldErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.specialRequests;
+                    return next;
+                  });
+                }}
                 placeholder="Late arrival time, feather-free bedding, quiet courtyard level..."
                 aria-invalid={Boolean(getFieldError('specialRequests'))}
                 aria-describedby={
@@ -599,6 +629,7 @@ export function BookingForm({
             src={selectedRoom.imageUrl}
             alt={selectedRoom.name}
             aspectClassName="aspect-[16/10]"
+            eager
           />
 
           <div className="p-6 sm:p-8">
