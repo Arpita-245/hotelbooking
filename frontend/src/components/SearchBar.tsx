@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Users } from 'lucide-react';
-import { addDaysISO, todayISO } from '../lib/dates';
+import { addDaysISO, diffNights, todayISO } from '../lib/dates';
 
 interface SearchBarProps {
   initialCheckIn?: string;
@@ -47,6 +47,10 @@ export function SearchBar({
     }
     if (checkOut <= checkIn) {
       setError('Check-out date must be after check-in.');
+      return;
+    }
+    if (diffNights(checkIn, checkOut) > 30) {
+      setError('Stays cannot exceed 30 nights.');
       return;
     }
 
