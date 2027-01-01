@@ -2,6 +2,7 @@ import type { BookingStatus } from '../types/api';
 
 interface StatusBadgeProps {
   status: BookingStatus;
+  compact?: boolean;
   className?: string;
 }
 
@@ -28,11 +29,13 @@ const STATUS_META: Record<BookingStatus, { label: string; wrap: string; dot: str
   },
 };
 
-export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
+export function StatusBadge({ status, compact = false, className = '' }: StatusBadgeProps) {
   const meta = STATUS_META[status] ?? STATUS_META.confirmed;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${meta.wrap} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${
+        compact ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
+      } ${meta.wrap} ${className}`}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
       {meta.label}
