@@ -16,6 +16,7 @@ export async function runMigrations(client?: PoolClient): Promise<string[]> {
   const ownClient = !client;
   const db = client ?? (await pool.connect());
   const applied: string[] = [];
+  let destroyed = false;
 
   try {
     await db.query('SELECT pg_advisory_lock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
@@ -54,7 +55,10 @@ export async function runMigrations(client?: PoolClient): Promise<string[]> {
         try {
           await db.query('ROLLBACK');
         } catch {
-          // Connection may already be broken; rethrow original migration error.
+          if (ownClient) {
+            db.release(true);
+            destroyed = true;
+          }
         }
         throw err;
       }
@@ -62,13 +66,15 @@ export async function runMigrations(client?: PoolClient): Promise<string[]> {
 
     return applied;
   } finally {
-    try {
-      await db.query('SELECT pg_advisory_unlock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
-    } catch {
-      // Ignore unlock failure if connection dropped.
-    }
-    if (ownClient) {
-      db.release();
+    if (!destroyed) {
+      try {
+        await db.query('SELECT pg_advisory_unlock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
+      } catch {
+        // Ignore unlock failure if connection dropped.
+      }
+      if (ownClient) {
+        db.release();
+      }
     }
   }
 }
