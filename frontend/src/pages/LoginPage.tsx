@@ -37,9 +37,9 @@ function safeNextPath(raw: string | null): string | null {
 }
 
 export function LoginPage() {
-  const { login, register } = useAuth();
+  const { user, loading: authLoading, login, register } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const nextPath = safeNextPath(searchParams.get('next'));
   const requestedMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
 
@@ -56,10 +56,29 @@ export function LoginPage() {
     setMode(requestedMode);
   }, [requestedMode]);
 
+  useEffect(() => {
+    if (authLoading || !user) return;
+    if (user.role === 'admin') {
+      navigate(nextPath ?? '/admin', { replace: true });
+    } else {
+      navigate(
+        nextPath && !nextPath.toLowerCase().startsWith('/admin') ? nextPath : '/bookings',
+        { replace: true },
+      );
+    }
+  }, [authLoading, user, nextPath, navigate]);
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setError(null);
     setFieldErrors({});
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextMode === 'register') {
+      nextParams.set('mode', 'register');
+    } else {
+      nextParams.delete('mode');
+    }
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -212,6 +231,7 @@ export function LoginPage() {
                   role="tab"
                   tabIndex={active ? 0 : -1}
                   aria-selected={active}
+                  aria-controls={`auth-panel-${item}`}
                   onClick={() => switchMode(item)}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -243,6 +263,9 @@ export function LoginPage() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={mode}
+              id={`auth-panel-${mode}`}
+              role="tabpanel"
+              aria-labelledby={`auth-tab-${mode}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -288,6 +311,7 @@ export function LoginPage() {
                         value={fullName}
                         onChange={(e) => {
                           setFullName(e.target.value);
+                          setError(null);
                           setFieldErrors((prev) => ({ ...prev, fullName: [] }));
                         }}
                         placeholder="Elena Vance"
@@ -319,6 +343,7 @@ export function LoginPage() {
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
+                        setError(null);
                         setFieldErrors((prev) => ({ ...prev, email: [] }));
                       }}
                       placeholder="you@example.com"
@@ -350,6 +375,7 @@ export function LoginPage() {
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
+                        setError(null);
                         setFieldErrors((prev) => ({ ...prev, password: [] }));
                       }}
                       placeholder={
