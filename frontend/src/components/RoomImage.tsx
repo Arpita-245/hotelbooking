@@ -73,16 +73,16 @@ export function RoomImage({
         <div
           role="img"
           aria-label={alt}
-          className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-sand via-porcelain to-[#DED7C9] px-6 text-center text-ocean"
+          className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-mist via-porcelain to-limestone px-6 text-center text-ocean"
         >
-          <div className="mb-3 flex h-11 w-11 items-center justify-center border border-bronze/50 bg-chalk/80">
-            <BedDouble className="h-4 w-4 text-ocean" strokeWidth={1.5} aria-hidden="true" />
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-limestone bg-white">
+            <BedDouble className="h-4 w-4 text-teal" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <span className="font-serif text-base tracking-[0.06em] text-ocean">
+          <span className="font-serif text-base tracking-[0.04em] text-ocean">
             Aurelia Grand
           </span>
-          <span className="mt-1 text-[11px] uppercase tracking-[0.18em] text-slateink">
-            Image Coming Soon
+          <span className="mt-1 text-xs font-medium text-slateink">
+            Image coming soon
           </span>
         </div>
       ) : (
