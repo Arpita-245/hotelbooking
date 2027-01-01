@@ -7,7 +7,7 @@ import { RoomCard } from '../components/RoomCard';
 import { RoomFilters, type FilterValues } from '../components/RoomFilters';
 import { useRealtimeEvents } from '../hooks/useRealtimeEvents';
 import { api, ApiClientError } from '../lib/api';
-import { formatDateRange, isValidISODate } from '../lib/dates';
+import { diffNights, formatDateRange, isValidISODate, todayISO } from '../lib/dates';
 import { pluralize, ROOM_TYPES } from '../lib/format';
 import type { Room, RoomType } from '../types/api';
 
@@ -175,6 +175,8 @@ export function RoomsPage() {
     setSearchParams({}, { replace: true });
   }, [setSearchParams]);
 
+  const today = todayISO();
+
   const hasInvalidDateValue =
     (Boolean(urlValues.checkIn) && !isValidISODate(urlValues.checkIn)) ||
     (Boolean(urlValues.checkOut) && !isValidISODate(urlValues.checkOut));
@@ -192,7 +194,18 @@ export function RoomsPage() {
     isValidISODate(urlValues.checkOut) &&
     urlValues.checkOut <= urlValues.checkIn;
 
-  const hasDateProblem = hasInvalidDateValue || hasIncompleteDatePair || hasInvertedDatePair;
+  const hasPastCheckIn =
+    isValidISODate(urlValues.checkIn) && urlValues.checkIn < today;
+
+  const hasExcessiveStay =
+    hasValidDatePair && diffNights(urlValues.checkIn, urlValues.checkOut) > 30;
+
+  const hasDateProblem =
+    hasInvalidDateValue ||
+    hasIncompleteDatePair ||
+    hasInvertedDatePair ||
+    hasPastCheckIn ||
+    hasExcessiveStay;
 
   useEffect(() => {
     if (hasDateProblem) {
@@ -280,9 +293,13 @@ export function RoomsPage() {
             <CalendarDays className="h-4 w-4 shrink-0 text-terracotta" />
             {hasInvalidDateValue
               ? 'One or more stay dates are not valid calendar dates. Please pick valid check-in and check-out dates.'
-              : hasInvertedDatePair
-                ? 'Check-out date must be after check-in date to check live availability.'
-                : 'Select both check-in and check-out dates to check live availability.'}
+              : hasPastCheckIn
+                ? 'Check-in cannot be in the past (UTC). Please pick today or a future date.'
+                : hasInvertedDatePair
+                  ? 'Check-out date must be after check-in date to check live availability.'
+                  : hasExcessiveStay
+                    ? 'Stays cannot exceed 30 nights. Please shorten your date range.'
+                    : 'Select both check-in and check-out dates to check live availability.'}
           </div>
         )}
 
@@ -308,14 +325,18 @@ export function RoomsPage() {
             <div className="py-8">
               <EmptyState
                 title={
-                  hasInvertedDatePair
+                  hasPastCheckIn || hasInvertedDatePair || hasExcessiveStay
                     ? 'Please adjust your stay dates'
                     : 'Complete your stay dates'
                 }
                 description={
-                  hasInvertedDatePair
-                    ? 'Your check-out date must be at least one night after check-in to inspect live availability.'
-                    : 'Choose both check-in and check-out dates above, or clear dates to view all residences.'
+                  hasPastCheckIn
+                    ? 'Check-in must be today (UTC) or a future date to inspect live availability.'
+                    : hasExcessiveStay
+                      ? 'Online availability searches support stays up to 30 nights.'
+                      : hasInvertedDatePair
+                        ? 'Your check-out date must be at least one night after check-in to inspect live availability.'
+                        : 'Choose both check-in and check-out dates above, or clear dates to view all residences.'
                 }
                 action={
                   <button
