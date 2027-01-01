@@ -26,6 +26,7 @@ export function ModifyBookingModal({
   const today = todayISO();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const savingRef = useRef(false);
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsError, setRoomsError] = useState<string | null>(null);
@@ -40,6 +41,10 @@ export function ModifyBookingModal({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    savingRef.current = saving;
+  }, [saving]);
 
   useEffect(() => {
     if (!booking) return;
@@ -71,12 +76,12 @@ export function ModifyBookingModal({
     pause();
 
     const firstFocus = dialogRef.current?.querySelector<HTMLElement>(
-      'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled])',
+      'select:not([disabled]), input:not([disabled]), textarea:not([disabled]), button:not([disabled])',
     );
     firstFocus?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) {
+      if (e.key === 'Escape' && !savingRef.current) {
         onCloseRef.current();
         return;
       }
@@ -104,13 +109,13 @@ export function ModifyBookingModal({
       resume();
       previouslyFocused?.focus?.();
     };
-  }, [booking, saving, pause, resume]);
+  }, [booking, pause, resume]);
 
   if (!booking) return null;
 
   const hasCurrentRoomInList = rooms.some((r) => r.id === booking.roomId);
   const selectedRoom = rooms.find((r) => r.id === roomId);
-  const maxGuests = selectedRoom?.maxGuests ?? Math.max(booking.guests, 4);
+  const maxGuests = selectedRoom?.maxGuests ?? booking.guests;
   const effectiveGuests = Math.min(guests, maxGuests);
   const ratePerNight =
     roomId === booking.roomId
@@ -182,7 +187,7 @@ export function ModifyBookingModal({
       <div
         ref={dialogRef}
         data-lenis-prevent
-        className="relative z-10 w-full max-w-lg rounded-[22px] border border-limestone bg-chalk p-6 shadow-floating sm:p-8"
+        className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-limestone bg-chalk p-6 shadow-floating sm:p-8"
       >
         <button
           type="button"
@@ -314,7 +319,7 @@ export function ModifyBookingModal({
               </span>
             </div>
           ) : (
-            <p className="border-t border-limestone pt-4 text-xs text-terracotta-dark">
+            <p className="border-t border-limestone pt-4 text-xs text-cancelled-ink">
               Select a valid check-out date after check-in.
             </p>
           )}
