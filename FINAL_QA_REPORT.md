@@ -1,7 +1,7 @@
 # FINAL QA REPORT — Aurelia Grand Hotel
 
 **Date:** 2027-01-01  
-**Repository:** `https://github.com/Arpita-245/hotelbooking.git` (`main`, post-redesign QA baseline `a383bc8`)  
+**Repository:** `https://github.com/Arpita-245/hotelbooking.git` (`main`, post-redesign baseline `a383bc8`, QA baseline `910f68b` + backend patch)  
 **Phase:** Phase 8 — Final Comprehensive Quality Assurance (Post Coastal Redesign)  
 **Environment:** Local-only macOS (`PostgreSQL 16.16` + `btree_gist 1.7`, `Node.js v20.20.0`, `React 18 + Vite 6 + TypeScript`)  
 **Dev Database Preservation:** Verified intact before and after all QA (`hotel_booking`: `rooms=8`, `users=2`, `bookings=7`, `audit_logs=4`, `refresh_sessions=1`, `schema_migrations=2`).
@@ -14,6 +14,7 @@
 
 - **0 CRITICAL** defects across UI/UX, guest journey, admin dashboard, backend/DB reliability, security, and assignment compliance audits (5 parallel read-only specialist QA agents + Agent 6 Lighthouse audit).
 - **Batch 1 (14 Backend & Dev Ops files)** and **Batch 2 (17 Frontend, test & documentation files)** resolved the confirmed HIGH, MEDIUM, and polish defects discovered in post-redesign QA, verified with passing automated tests, strict TypeScript checks, production builds, process-group shutdown testing, and visual screenshot inspection.
+- **Backend Patch Applied (`hotelbooking-backend.patch`):** Cleanly applied 5 booking lifecycle & date validation fixes (preserving newer Batch 1 regression assertions in `api.test.ts` and `(current status: ...)` detail on locked check-in errors), aligned 4 affected frontend workflows (`SearchBar`, `RoomsPage`, `ModifyBookingModal`, `AdminPage`), updated `openapi.ts` and `README.md`, and verified **30 / 30** tests against an isolated PostgreSQL database (`hotel_booking_patch_test`).
 - **Clean-checkout installation test (`CLEAN_INSTALL_FINAL_QA=PASS`)** and **23/23 live end-to-end tests** passed against isolated PostgreSQL databases (`hotel_booking_qa_final` and `hotel_booking_qa_final_test`, both removed after QA).
 - **All 11 screenshots in `docs/screenshots/`** were freshly re-captured against the coastal luxury redesign, including the **real populated `/admin` dashboard** (`06-admin-management.png`), scrolled flush header + center capsule (`08-scrolled-capsule.png`), redesigned `/bookings` (`09-my-stays.png`), `/login` (`10-guest-login.png`), and `/staff/login` (`11-staff-login.png`).
 - **All mandatory and optional features** from the 5-page assignment PDF are **MET**. Remaining non-blocking items are documented honestly in Section 8.
@@ -26,7 +27,7 @@
 
 | Suite | Result | Details |
 |---|---|---|
-| `npm --prefix backend test` | **24 / 24 PASS** (`3.90s`) | Health/headers/CORS, public rooms PII hygiene, filters & invalid dates, booking creation & spoofed-price defense, 5-way concurrent race (`1 × 201, 4 × 409`), back-to-back `[)` stays, cancel + rebook, auth/RBAC/lookup/email-takeover defense, Phase 5 regressions (`22021`, `>72`-byte bcrypt, JWT expiry/cross-purpose, `413`/`400`), Phase 7 lifecycle/modify/check-in/out/stats/customers/audit/CSV/OpenAPI, **Phase 8 + Batch 1 regressions** (concurrent refresh rotation `[200, 401]`, `INVALID_CREDENTIALS`, `?page[]=2 -> 400`, `/api/rooms/%E0%A4%A -> 400` with `requestId`, atomic cancel audit log, missing-`sid` JWT rejected `401`, `booking.exported_csv` audit log row written, `logout-all` returning `ok: true`, `X-Export-Row-Count`, `X-Export-Truncated`, OpenAPI `26` paths + `refreshCookieAuth`). |
+| `npm --prefix backend test` | **30 / 30 PASS** (`4.00s` isolated `hotel_booking_patch_test`) | Health/headers/CORS, public rooms PII hygiene, filters & invalid dates, booking creation & spoofed-price defense, 5-way concurrent race (`1 × 201, 4 × 409`), back-to-back `[)` stays, cancel + rebook, auth/RBAC/lookup/email-takeover defense, Phase 5 regressions (`22021`, `>72`-byte bcrypt, JWT expiry/cross-purpose, `413`/`400`), Phase 7 lifecycle/modify/check-in/out/stats/customers/audit/CSV/OpenAPI, **Phase 8 + Batch 1 regressions** (concurrent refresh rotation `[200, 401]`, `INVALID_CREDENTIALS`, `?page[]=2 -> 400`, `/api/rooms/%E0%A4%A -> 400` with `requestId`, atomic cancel audit log, missing-`sid` JWT rejected `401`, `booking.exported_csv` audit log row written, `logout-all` returning `ok: true`, `X-Export-Row-Count`, `X-Export-Truncated`, OpenAPI `26` paths + `refreshCookieAuth`), **and 6 new backend-patch tests** (room search day `-1..1` → `400`, `0..31` → `400`, `0..30` → `200`, early check-in rejected `409` leaving status `confirmed`, expired stay edit rejected `400`, expired stay check-in rejected `409`). |
 
 ### 2.2 Type-Checks, Builds & Static Guards
 
@@ -116,6 +117,19 @@ Measured by Agent 6 after the coastal luxury UI/UX redesign (`a383bc8`), compare
 
 *(Earlier Phase 8 fixes — atomic `oldTokenHash` refresh rotation, transactional `registerGuest`/`changePassword`/`checkIn`/`checkOut`/`cancel`, `INVALID_CREDENTIALS`, `503`/`504`/`URIError`/query-array mapping, SSE caps, advisory-locked migrations, OpenAPI `3.0.3`, CSV headers, `verify.sql` Phase 7 checks, and `.gitignore` backups — all remain intact.)*
 
+### Backend Patch Review & Lifecycle/Date Fixes (`hotelbooking-backend.patch` — 3 patched + 6 aligned files)
+| File | Change & Verification |
+|---|---|
+| `backend/src/modules/bookings/bookings.service.ts` | (1) `modifyBookingByIdOrRef`: enforced `nextCheckIn < todayUtc` unconditionally (`400 VALIDATION_ERROR`), rejecting edits to expired/started stays even when only updating guests/notes/check-out. (2) `checkInBooking`: moved status check inside `BEGIN` under `lockBookingForUpdate` (eliminating check-in vs edit/cancel race) and required UTC today within `[check_in_date, check_out_date)` (`409 INVALID_STATUS_TRANSITION`). Preserved `(current status: ...)` detail when `current` exists. |
+| `backend/src/modules/rooms/rooms.schema.ts` | `listRoomsQuerySchema`: rejected `checkIn < getTodayUtcDateString()` (`400`) and `diffDaysUtc(checkIn, checkOut) > MAX_STAY_NIGHTS` (`30` nights, `400`). |
+| `backend/tests/api.test.ts` | Refused `DATABASE_URL === TEST_DATABASE_URL` (explicit throw instead of silently deleting `DATABASE_URL`), defaulted unused `DATABASE_URL` safely, updated lifecycle check-in test dates to `futureDate(0..4)`, and added 6 tests (`30/30 PASS` against isolated `hotel_booking_patch_test`). Batch 1 regression tests preserved intact (did not overwrite from `.zip`). |
+| `backend/src/modules/docs/openapi.ts` | Documented UTC `checkIn >= today` and 30-night cap on `GET /api/rooms`, resulting `checkInDate >= today` on `PATCH /api/bookings/{idOrRef}`, and `FOR UPDATE` + `[checkInDate, checkOutDate)` rule on `PATCH /api/bookings/{idOrRef}/check-in`. |
+| `frontend/src/components/SearchBar.tsx` | Added client-side 30-night maximum check matching `/api/rooms` (`CHECK_SEARCHBAR_31NIGHTS=PASS`). |
+| `frontend/src/pages/RoomsPage.tsx` | Added `hasPastCheckIn` and `hasExcessiveStay` inline validation + empty states for direct URL searches (`CHECK_ROOMS_PAST=PASS`, `CHECK_ROOMS_31NIGHTS=PASS`). |
+| `frontend/src/components/ModifyBookingModal.tsx` | Aligned `min={today}` and `checkInDate < today` validation with backend rule and added an inline notice when a stay's check-in date is in the past (`pastNotice: true` in Chrome CDP). |
+| `frontend/src/pages/AdminPage.tsx` | Disabled `Check In` outside `[checkInDate, checkOutDate)` (UTC) with explanatory tooltip (`nowEnabled: true, futDisabled: true, pstDisabled: true` in Chrome CDP). |
+| `README.md` | Updated integration test count (`24/24` → `30/30`) and listed the new UTC/stay-window test coverage. |
+
 ---
 
 ## 4. Dependency Security Audit (`npm audit`)
@@ -154,7 +168,7 @@ Previously recorded against lockfiles (`--omit=dev` and full trees; major upgrad
 | **Optional (7/7)** | Booking confirmation with reference number | **MET** | `AGH-YYYY-XXXXXX` with collision-retry savepoint + Copy button |
 | **Optional (7/7)** | Responsive mobile-friendly design | **MET** | Responsive grids, mobile drawer, `docs/screenshots/07-home-mobile.png` |
 | **Submission** | Working source code & GitHub repo link | **MET** | `https://github.com/Arpita-245/hotelbooking.git` |
-| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md` (synced with `24/24` tests, migrations, `/staff/login`, 11 shots) |
+| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md` (synced with `30/30` tests, migrations, `/staff/login`, 11 shots) |
 | **Submission** | Screenshots of the application | **MET** | **11 freshly captured coastal redesign PNGs** in `docs/screenshots/` |
 | **Submission** | Deployment link *(optional: "if possible")* | **OPTIONAL / LOCAL** | Local-only per project requirement; deploy steps in `README.md` |
 | **Evaluation** | Design, React, Backend, SQL, Validation, Explainability | **5 MET / 1 INTERVIEW** | Live verbal explanation during interview cannot be verified statically |
