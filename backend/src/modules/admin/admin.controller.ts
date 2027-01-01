@@ -1,5 +1,7 @@
 import { parseOrThrow, type AsyncRequestHandler } from '../../middleware/validate';
+import { recordAuditLog } from '../audit/audit.service';
 import { listBookingsQuerySchema } from '../bookings/bookings.schema';
+import { emitAdminAuditChanged } from '../events/events.hub';
 import * as bookingsService from '../bookings/bookings.service';
 import { listAuditLogsQuerySchema, listCustomersQuerySchema } from './admin.schema';
 import * as adminService from './admin.service';
@@ -90,6 +92,20 @@ export const exportBookingsCsv: AsyncRequestHandler = async (req, res) => {
   );
 
   const csv = [header, ...lines].join('\r\n');
+  await recordAuditLog({
+    requestId: req.requestId,
+    actorUserId: req.user?.id ?? null,
+    actorRole: req.user?.role ?? 'admin',
+    action: 'booking.exported_csv',
+    entityType: 'booking',
+    metadata: {
+      rowCount: bookings.length,
+      totalMatching: total,
+      truncated: total > bookings.length,
+      statusFilter: query.status ?? null,
+    },
+  });
+  emitAdminAuditChanged();
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="aurelia-bookings.csv"');
   res.setHeader('Cache-Control', 'no-store');
