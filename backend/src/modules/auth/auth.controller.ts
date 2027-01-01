@@ -72,7 +72,7 @@ export const logout: AsyncRequestHandler = async (req, res) => {
     typeof req.cookies?.[REFRESH_COOKIE_NAME] === 'string'
       ? req.cookies[REFRESH_COOKIE_NAME]
       : undefined;
-  await authService.logoutSession(cookieToken, req.user?.sessionId);
+  await authService.logoutSession(cookieToken, req.user, req.requestId);
   clearAuthCookies(res);
   res.status(200).json({ data: { ok: true } });
 };
