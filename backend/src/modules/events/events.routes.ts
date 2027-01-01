@@ -16,11 +16,13 @@ function initSseStream(
   register: (r: Response) => () => void,
 ): void {
   if (!canAccept()) {
+    const requestId = res.getHeader('X-Request-Id');
     res.setHeader('Retry-After', '5');
     res.status(503).json({
       error: {
         code: 'SERVICE_UNAVAILABLE',
         message: 'Too many live event connections. Please retry shortly.',
+        ...(requestId ? { requestId: String(requestId) } : {}),
       },
     });
     return;
@@ -37,6 +39,10 @@ function initSseStream(
   const unregister = register(res);
   let cleaned = false;
   const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      cleanup();
+      return;
+    }
     try {
       res.write(': keepalive\n\n');
     } catch {
@@ -60,6 +66,10 @@ eventsRouter.get('/', (_req, res) => {
   initSseStream(res, canAcceptPublicEventClient, registerPublicEventClient);
 });
 
-adminEventsRouter.get('/', attachSession, requireAdmin, (_req, res) => {
-  initSseStream(res, canAcceptAdminEventClient, registerAdminEventClient);
+adminEventsRouter.get('/', attachSession, requireAdmin, (req, res) => {
+  const userId = req.user?.id ?? 0;
+  const sessionId = req.user?.sessionId;
+  initSseStream(res, canAcceptAdminEventClient, (stream) =>
+    registerAdminEventClient(stream, { userId, sessionId }),
+  );
 });
