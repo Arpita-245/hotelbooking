@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { API_BASE_URL, refreshAuthSession } from '../lib/api';
+import { API_BASE_URL, refreshAuthSessionStatus } from '../lib/api';
 
 interface UseRealtimeEventsOptions {
   enabled?: boolean;
@@ -29,7 +29,7 @@ export function useRealtimeEvents({
 
     const url = `${API_BASE_URL}${adminStream ? '/admin/events' : '/events'}`;
     const eventNames = adminStream
-      ? ['bookings.changed', 'stats.changed', 'rooms.changed', 'customers.changed', 'audit.changed']
+      ? ['bookings.changed', 'stats.changed', 'rooms.changed', 'audit.changed']
       : ['availability.changed', 'rooms.changed'];
 
     let cancelled = false;
@@ -80,8 +80,16 @@ export function useRealtimeEvents({
         retryTimer = window.setTimeout(async () => {
           if (cancelled) return;
           if (adminStream) {
-            const ok = await refreshAuthSession();
-            if (!ok) {
+            const status = await refreshAuthSessionStatus();
+            if (cancelled) return;
+            if (status === 'unauthorized') {
+              return;
+            }
+            // Retry with bounded backoff on transient network/5xx errors without stopping forever.
+            if (status === 'error') {
+              const retryDelay = Math.min(1000 * 2 ** attempts, MAX_BACKOFF_MS);
+              attempts = Math.min(attempts + 1, 5);
+              retryTimer = window.setTimeout(connect, retryDelay);
               return;
             }
           }
