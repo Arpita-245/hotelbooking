@@ -168,8 +168,8 @@ Previously recorded against lockfiles (`--omit=dev` and full trees; major upgrad
 | **Optional (7/7)** | Booking confirmation with reference number | **MET** | `AGH-YYYY-XXXXXX` with collision-retry savepoint + Copy button |
 | **Optional (7/7)** | Responsive mobile-friendly design | **MET** | Responsive grids, mobile drawer, `docs/screenshots/07-home-mobile.png` |
 | **Submission** | Working source code & GitHub repo link | **MET** | `https://github.com/Arpita-245/hotelbooking.git` |
-| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md` (synced with `30/30` tests, migrations, `/staff/login`, 11 shots) |
-| **Submission** | Screenshots of the application | **MET** | **11 freshly captured coastal redesign PNGs** in `docs/screenshots/` |
+| **Submission** | Database schema & README setup instructions | **MET** | `database/`, `README.md`, `docs/{ARCHITECTURE,DATABASE,API,SETUP,TESTING,BOOKING_FLOW}.md` |
+| **Submission** | Screenshots of the application | **MET** | **13 freshly captured PNGs** in `docs/screenshots/` (incl. exact `390x844` mobile, room management, booking management, redesigned `/staff/login`) |
 | **Submission** | Deployment link *(optional: "if possible")* | **OPTIONAL / LOCAL** | Local-only per project requirement; deploy steps in `README.md` |
 | **Evaluation** | Design, React, Backend, SQL, Validation, Explainability | **5 MET / 1 INTERVIEW** | Live verbal explanation during interview cannot be verified statically |
 
@@ -177,21 +177,23 @@ Previously recorded against lockfiles (`--omit=dev` and full trees; major upgrad
 
 ## 6. Refreshed Screenshots Inventory (`docs/screenshots/`)
 
-All 11 PNGs were freshly captured on `2027-01-01` against the coastal redesign + Batch 2 build using headless Chrome (and CDP for scroll/lazy-image settling) backed by isolated `hotel_booking_qa_final`:
+All 13 PNGs in `docs/screenshots/` are captured directly from the current local build using realistic synthetic data backed by PostgreSQL 16:
 
 | File | Viewport | Description | Status |
 |---|---|---|---|
-| `01-home-desktop.png` | `1440×900` | Coastal hero with original white logo and 50/50 straddling availability bar | Verified |
-| `02-rooms-filtered.png` | `1440×900` | Filtered Deluxe rooms index with rounded pill filters and coastal card | Verified |
-| `03-room-detail.png` | `1440×900` | Room detail view (`max-h-[540px]` photo) with specs & sticky reservation box | Verified |
-| `04-booking-form.png` | `1440×900` | Booking form (`02 / Guest Details`) with live estimate & crisp preview image | Verified |
-| `05-confirmation.png` | `1440×900` | Populated reservation receipt (`AGH-2026-SEED01`) from `hotel_booking_qa_final` | Verified |
-| `06-admin-management.png` | `1440×900` | **Logged-in populated Admin Console** (`Total Rooms 8/8`, `Confirmed 3`, `Active Revenue $3,576`, 5-up recent cards, bookings table, `AUDIT LOGS`) | Verified |
-| `07-home-mobile.png` | `500×900` | Mobile coastal hero & stacked availability search bar *(see Section 8 #1)* | Verified |
-| `08-scrolled-capsule.png` | `1440×900` | Full-width flush ivory header, top hairline, center capsule, outlined `Sign In`, 3-up unclipped residence cards | Verified |
-| `09-my-stays.png` | `1440×900` | Redesigned two-column `/bookings` (guest lookup + photographic account card) | Verified |
-| `10-guest-login.png` | `1440×900` | Dedicated 50/50 split coastal `/login` experience | Verified |
-| `11-staff-login.png` | `1440×900` | Dedicated dark navy `/staff/login` portal with champagne accent & improved contrast | Verified |
+| `01-home-desktop.png` | `1440x900` | Coastal hero with original white logo and 50/50 straddling availability bar | Verified |
+| `02-rooms-filtered.png` | `1440x900` | Filtered Deluxe rooms index with rounded pill filters and coastal card | Verified |
+| `03-room-detail.png` | `1440x900` | Room detail view (`max-h-[540px]` photo) with specs & sticky reservation box | Verified |
+| `04-booking-form.png` | `1440x900` | Booking form (`02 / Guest Details`) with live estimate & crisp preview image | Verified |
+| `05-confirmation.png` | `1440x900` | Populated reservation receipt (`AGH-2026-SEED01`) | Verified |
+| `06-admin-management.png` | `1440x900` | Logged-in Admin Console overview (`8/8` rooms, `1` occupied, `4` confirmed, `1` cancelled, `$4,092` revenue, 5-up recent cards) | Verified |
+| `07-home-mobile.png` | `390x844@2x` | Exact mobile viewport coastal hero & stacked availability bar via CDP emulation | Verified |
+| `08-scrolled-capsule.png` | `1440x900` | Full-width flush ivory header, top hairline, center capsule, outlined `Sign In`, 3-up unclipped residence cards | Verified |
+| `09-my-stays.png` | `1440x900` | Redesigned two-column `/bookings` (guest lookup + photographic account card) | Verified |
+| `10-guest-login.png` | `1440x900` | Dedicated 50/50 split coastal `/login` experience | Verified |
+| `11-staff-login.png` | `1440x900` | Redesigned 55/45 split `/staff/login` portal (Grand Salon + porcelain form) | Verified |
+| `12-admin-rooms.png` | `1440x900` | Logged-in Admin Room Management tab (inventory cards, Pause/Edit/Delete) | Verified |
+| `13-admin-bookings.png` | `1440x900` | Logged-in Admin Booking Management table (all 4 statuses, exact DB totals, UTC check-in guard, CSV export) | Verified |
 
 ---
 
@@ -217,8 +219,7 @@ npm run dev
 
 ## 8. Remaining Limitations & Honest Notes
 
-1. **macOS headless Chrome minimum width (`500px`):** `--window-size=390,844` crops a 500px-wide layout on macOS headless Chrome, so `07-home-mobile.png` was captured honestly at `500×900`. Narrow breakpoints (`320px`, `375px`, `390px`) rely on responsive CSS rules inspected statically (and no fixed-width overflow rules were introduced).
-2. **Mobile Lighthouse LCP (`4.7s`, Perf `82`):** Accessibility, Best Practices, and SEO all hit `100` on both desktop and mobile; desktop Performance is `99` (`LCP 0.9s`). Mobile LCP is bounded by simulated slow-4G hero photography decoding (`hero-pool-mobile.webp`).
-3. **Semver-major `npm audit` items:** `zod` (3.x → 4.x), `react-router-dom` (6.x → 7.x), and dev-only `vitest` (2.x → 4.x) require breaking major upgrades intentionally deferred outside QA.
-4. **No live external deployment:** Intentionally local-only per Phase 7/8 instructions; deployment instructions are documented in `README.md`.
-5. **Minor non-blocking engineering backlog:** No periodic purge job for expired `refresh_sessions`, no `Idempotency-Key` replay on `POST /api/bookings` timeouts, `GET /api/bookings` without `page`/`limit` stays unbounded for backwards compatibility (UI always passes `limit=15`), and `totalCustomers` counts registered `role='guest'` accounts only.
+1. **Mobile Lighthouse LCP (`4.7s`, Perf `82`):** Accessibility, Best Practices, and SEO all hit `100` on both desktop and mobile; desktop Performance is `99` (`LCP 0.9s`). Mobile LCP is bounded by simulated slow-4G hero photography decoding (`hero-pool-mobile.webp`).
+2. **Semver-major `npm audit` items:** `zod` (3.x to 4.x), `react-router-dom` (6.x to 7.x), and dev-only `vitest` (2.x to 4.x) require breaking major upgrades intentionally deferred outside QA.
+3. **No live external deployment:** Intentionally local-only per project instructions; no external deployment URL is published.
+4. **Minor non-blocking engineering backlog:** No periodic purge job for expired `refresh_sessions`, no `Idempotency-Key` replay on `POST /api/bookings` timeouts, `GET /api/bookings` without `page`/`limit` stays unbounded for backwards compatibility (UI always passes `limit=15`), and `totalCustomers` counts registered `role='guest'` accounts only.
