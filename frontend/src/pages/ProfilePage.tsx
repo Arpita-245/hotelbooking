@@ -39,7 +39,7 @@ export function ProfilePage() {
   if (!user) {
     return (
       <div className="subpage-shell editorial-container">
-        <div className="mx-auto max-w-lg border border-limestone bg-chalk p-8 text-center">
+        <div className="mx-auto max-w-lg rounded-[22px] border border-limestone bg-chalk p-8 text-center shadow-card">
           <h1 className="font-serif text-4xl text-ocean">Sign In Required</h1>
           <p className="mt-3 text-sm text-slateink">
             Sign in to manage your profile details, password, and active sessions.
@@ -145,7 +145,7 @@ export function ProfilePage() {
         </header>
 
         {/* Profile Form */}
-        <section className="border border-limestone bg-chalk p-6 sm:p-8">
+        <section className="rounded-[22px] border border-limestone bg-chalk p-6 shadow-card sm:p-8">
           <div className="flex items-center gap-2.5">
             <User className="h-4 w-4 text-terracotta" aria-hidden="true" />
             <h2 className="font-serif text-3xl text-ocean">Guest Profile</h2>
@@ -207,7 +207,7 @@ export function ProfilePage() {
         </section>
 
         {/* Password Form */}
-        <section className="border border-limestone bg-chalk p-6 sm:p-8">
+        <section className="rounded-[22px] border border-limestone bg-chalk p-6 shadow-card sm:p-8">
           <div className="flex items-center gap-2.5">
             <KeyRound className="h-4 w-4 text-terracotta" aria-hidden="true" />
             <h2 className="font-serif text-3xl text-ocean">Change Password</h2>
@@ -268,7 +268,7 @@ export function ProfilePage() {
         </section>
 
         {/* Session Security */}
-        <section className="space-y-4 border border-limestone bg-sand/40 p-6">
+        <section className="space-y-4 rounded-[22px] border border-limestone bg-mist/60 p-6 shadow-card">
           {logoutAllError && (
             <ErrorBanner title="Could not revoke sessions" message={logoutAllError} />
           )}
