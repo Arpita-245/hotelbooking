@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidIsoDate } from '../../utils/dates';
+import { diffDaysUtc, getTodayUtcDateString, isValidIsoDate, MAX_STAY_NIGHTS } from '../../utils/dates';
 import type { RoomType } from '../../types/api';
 
 export const ROOM_TYPES: readonly RoomType[] = [
@@ -122,6 +122,21 @@ export const listRoomsQuerySchema = z
         path: ['checkOut'],
         message: 'checkOut must be after checkIn.',
       });
+    } else if (data.checkIn && data.checkOut && isValidIsoDate(data.checkIn) && isValidIsoDate(data.checkOut)) {
+      if (data.checkIn < getTodayUtcDateString()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['checkIn'],
+          message: 'Check-in cannot be in the past (UTC).',
+        });
+      }
+      if (diffDaysUtc(data.checkIn, data.checkOut) > MAX_STAY_NIGHTS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['checkOut'],
+          message: `Stays cannot exceed ${MAX_STAY_NIGHTS} nights.`,
+        });
+      }
     }
   });
 
