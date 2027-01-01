@@ -1,14 +1,14 @@
-# Aurelia Grand Hotel — Database (`database/`)
+# Aurelia Grand Hotel: Database (`database/`)
 
 PostgreSQL 16 schema, versioned additive migrations, idempotent seed data, local backup/restore guide, and constraint verification suite.
 
 ## Files
 
-- `migrations/001_initial_schema.sql` — Baseline idempotent schema (`rooms`, `users`, `bookings`, `btree_gist` exclusion constraint, indexes, `updated_at` triggers).
-- `migrations/002_phase7_engineering.sql` — Data-preserving Phase 7 migration adding `checked_in`/`checked_out` booking statuses (updating `bookings_no_overlap` to guard `status IN ('confirmed', 'checked_in')`), lifecycle timestamps, `users.phone` / `password_changed_at`, `refresh_sessions` revocation store, and `audit_logs`.
-- `schema.sql` — Combined idempotent DDL matching the latest migrated schema (used by tests & fresh DBs; note that applying `schema.sql` directly leaves `schema_migrations` empty).
-- `seed.sql` — Idempotent seed data for 8 rooms (`/images/*.png`) and 4 sample bookings (`AGH-2026-SEED01`..`AGH-2026-SEED04`). Never hardcodes admin passwords.
-- `verify.sql` — Catalog checks plus rolled-back constraint & trigger tests (`23P01` on `confirmed` and `checked_in`, back-to-back `[)` ranges, cancel/check-out + rebook, `23514`, `23505`, `refresh_sessions` cascade, `audit_logs` set-null). Expects a freshly seeded database (8 rooms, `AGH-2026-SEED01` confirmed).
+- `migrations/001_initial_schema.sql`: Baseline idempotent schema (`rooms`, `users`, `bookings`, `btree_gist` exclusion constraint, indexes, `updated_at` triggers).
+- `migrations/002_phase7_engineering.sql`: Data-preserving Phase 7 migration adding `checked_in`/`checked_out` booking statuses (updating `bookings_no_overlap` to guard `status IN ('confirmed', 'checked_in')`), lifecycle timestamps, `users.phone` / `password_changed_at`, `refresh_sessions` revocation store, and `audit_logs`.
+- `schema.sql`: Combined idempotent DDL matching the latest migrated schema (used by tests & fresh DBs; note that applying `schema.sql` directly leaves `schema_migrations` empty).
+- `seed.sql`: Idempotent seed data for 8 rooms (`/images/*.png`) and 4 sample bookings (`AGH-2026-SEED01`..`AGH-2026-SEED04`). Never hardcodes admin passwords.
+- `verify.sql`: Catalog checks plus rolled-back constraint & trigger tests (`23P01` on `confirmed` and `checked_in`, back-to-back `[)` ranges, cancel/check-out + rebook, `23514`, `23505`, `refresh_sessions` cascade, `audit_logs` set-null). Expects a freshly seeded database (8 rooms, `AGH-2026-SEED01` confirmed).
 
 ## Local PostgreSQL 16 Commands (Homebrew)
 
