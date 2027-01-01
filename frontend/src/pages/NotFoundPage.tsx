@@ -11,7 +11,7 @@ export function NotFoundPage() {
         sizeClassName="h-[46px]"
         className="mb-6"
       />
-      <p className="editorial-eyebrow">404 / Page Not Found</p>
+      <p className="editorial-eyebrow">Page Not Found</p>
       <h1 className="mt-3 font-serif text-5xl text-ocean sm:text-6xl">
         This wing is quiet.
       </h1>
