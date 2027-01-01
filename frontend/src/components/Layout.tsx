@@ -12,7 +12,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/bookings': 'My Stays & Reservation Lookup | Aurelia Grand Hotel',
   '/login': 'Sign In | Aurelia Grand Hotel',
   '/profile': 'Account Profile | Aurelia Grand Hotel',
-  '/admin': 'Staff Management Console | Aurelia Grand Hotel',
+  '/staff/login': 'Staff Portal Sign In | Aurelia Grand Hotel',
+  '/admin': 'Staff Portal | Aurelia Grand Hotel',
 };
 
 export function Layout() {
@@ -48,7 +49,7 @@ export function Layout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 focus:outline-none ${isHome ? '' : 'pt-[70px] lg:pt-[84px] print:pt-0'}`}
+        className={`flex-1 focus:outline-none ${isHome ? '' : 'pt-[72px] lg:pt-[84px] print:pt-0'}`}
       >
         {/* Opacity-only transition: never introduce a CSS transform ancestor above GSAP pin:true */}
         <AnimatePresence
