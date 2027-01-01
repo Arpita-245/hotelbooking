@@ -97,7 +97,7 @@ export function ConfirmModal({
     >
       <div
         data-lenis-prevent
-        className="absolute inset-0 bg-ocean-deep/60 backdrop-blur-[2px] animate-fade-only"
+        className="absolute inset-0 bg-ocean-deep/65 backdrop-blur-[3px] animate-fade-only"
         onClick={() => {
           if (!loading) onClose();
         }}
@@ -106,33 +106,27 @@ export function ConfirmModal({
       <div
         ref={dialogRef}
         data-lenis-prevent
-        className="relative z-10 w-full max-w-md border border-limestone bg-chalk p-8 shadow-floating animate-fade-in"
+        className="relative z-10 w-full max-w-md rounded-[22px] border border-limestone bg-chalk p-7 shadow-floating animate-fade-in sm:p-8"
       >
         <button
           type="button"
           onClick={onClose}
           disabled={loading}
           aria-label="Close dialog"
-          className="absolute right-4 top-4 p-1.5 text-slateink transition-colors hover:bg-sand/70 hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slateink transition-colors hover:bg-mist hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        <p className="editorial-eyebrow">Confirmation</p>
-        <h2
-          id="confirm-modal-title"
-          className="mt-2 pr-8 font-serif text-3xl text-ocean"
-        >
+        <p className="editorial-eyebrow">Please confirm</p>
+        <h2 id="confirm-modal-title" className="mt-1.5 pr-8 font-serif text-3xl text-ocean">
           {title}
         </h2>
-        <p
-          id="confirm-modal-description"
-          className="mt-3 text-sm leading-relaxed text-slateink"
-        >
+        <p id="confirm-modal-description" className="mt-2.5 text-sm leading-relaxed text-slateink">
           {description}
         </p>
 
-        <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="mt-7 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
           <button
             ref={cancelBtnRef}
             type="button"
