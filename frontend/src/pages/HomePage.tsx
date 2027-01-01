@@ -99,8 +99,8 @@ export function HomePage() {
 
     if (!silent) {
       setLoading(true);
+      setError(null);
     }
-    setError(null);
     api
       .getRooms({}, controller.signal)
       .then((res) => {
@@ -111,7 +111,7 @@ export function HomePage() {
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !silent) {
           setError(
             err instanceof ApiClientError
               ? err.message
@@ -216,6 +216,7 @@ export function HomePage() {
         stagger: 0.12,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
+        immediateRender: false,
         scrollTrigger: {
           trigger: '#chapter-01',
           start: 'top 80%',
@@ -229,6 +230,7 @@ export function HomePage() {
         duration: 0.9,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
+        immediateRender: false,
         scrollTrigger: {
           trigger: '#chapter-01',
           start: 'top 82%',
@@ -243,6 +245,7 @@ export function HomePage() {
         stagger: 0.1,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
+        immediateRender: false,
         scrollTrigger: {
           trigger: '#closing-band',
           start: 'top 84%',
@@ -459,7 +462,7 @@ export function HomePage() {
         </div>
 
         {/* Exact Navbar Spacer */}
-        <div className="h-[70px] shrink-0 lg:h-[84px]" />
+        <div className="h-[72px] shrink-0 lg:h-[84px]" />
 
         {/* Editorial Headline */}
         <div
@@ -523,7 +526,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="chapter-01"
-        className="section-space scroll-mt-[70px] border-b border-limestone bg-porcelain lg:scroll-mt-[84px]"
+        className="section-space scroll-mt-[72px] border-b border-limestone bg-porcelain lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="grid grid-cols-1 gap-8 md:gap-10 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-10 xl:gap-12">
@@ -601,7 +604,7 @@ export function HomePage() {
       <section
         id="residences"
         ref={gallerySectionRef}
-        className={`section-space scroll-mt-[70px] overflow-hidden border-b border-limestone bg-chalk lg:scroll-mt-[84px] ${
+        className={`section-space scroll-mt-[72px] overflow-hidden border-b border-limestone bg-chalk lg:scroll-mt-[84px] ${
           galleryPinned ? 'lg:pt-[108px] lg:pb-10' : ''
         }`}
       >
@@ -621,7 +624,7 @@ export function HomePage() {
                     type="button"
                     onClick={() => handleGalleryStep(-1)}
                     aria-label="Previous residence"
-                    className="inline-flex h-10 w-10 items-center justify-center border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
                   >
                     <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -629,7 +632,7 @@ export function HomePage() {
                     type="button"
                     onClick={() => handleGalleryStep(1)}
                     aria-label="Next residence"
-                    className="inline-flex h-10 w-10 items-center justify-center border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-limestone bg-porcelain text-ocean transition-colors hover:border-ocean hover:bg-ocean hover:text-porcelain"
                   >
                     <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -750,7 +753,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="experiences"
-        className="section-space scroll-mt-[70px] border-b border-limestone bg-sand/40 lg:scroll-mt-[84px]"
+        className="section-space scroll-mt-[72px] border-b border-limestone bg-sand/40 lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -862,7 +865,7 @@ export function HomePage() {
          ============================================================ */}
       <section
         id="closing-band"
-        className="section-space scroll-mt-[70px] bg-ocean-deep text-porcelain lg:scroll-mt-[84px]"
+        className="section-space scroll-mt-[72px] bg-ocean-deep text-porcelain lg:scroll-mt-[84px]"
       >
         <div className="editorial-container">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[7fr_4fr] lg:items-end lg:gap-10">
@@ -894,7 +897,7 @@ export function HomePage() {
               <MagneticButton className="w-full">
                 <Link
                   to="/rooms"
-                  className="inline-flex w-full items-center justify-center gap-2 bg-porcelain px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors duration-300 hover:bg-terracotta hover:text-porcelain"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-porcelain px-7 py-3.5 text-sm font-semibold text-ocean transition-colors duration-300 hover:bg-champagne hover:text-ocean"
                 >
                   Explore Residences
                   <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
@@ -902,7 +905,7 @@ export function HomePage() {
               </MagneticButton>
               <Link
                 to="/bookings"
-                className="inline-flex w-full items-center justify-center border border-porcelain/35 px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-porcelain transition-colors duration-300 hover:border-porcelain hover:bg-porcelain/10"
+                className="inline-flex w-full items-center justify-center rounded-xl border border-porcelain/35 px-7 py-3.5 text-sm font-semibold text-porcelain transition-colors duration-300 hover:border-porcelain hover:bg-porcelain/10"
               >
                 Find My Reservation
               </Link>
