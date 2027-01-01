@@ -92,10 +92,10 @@ No admin password is hardcoded in SQL or source code; `npm run db:setup` hashes 
 # 4. Run migrations, seed 8 rooms + 4 sample bookings, and create the admin account
 npm run db:setup
 
-# 5. Start API (:4000) and web app (:5173) together
+# 5. Start API (:4000) and web app (:5173) together (stays running in foreground)
 npm run dev
 
-# 6. Verify everything passes (optional evaluator check, ~4s)
+# 6. In a separate terminal, verify all 30 integration tests (~4s)
 npm test
 ```
 
