@@ -66,19 +66,18 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
   };
 
   const categories: Array<{ label: string; value: RoomType | '' }> = [
-    { label: 'All', value: '' },
+    { label: 'All Rooms', value: '' },
     ...ROOM_TYPES.map((type) => ({ label: type, value: type })),
   ];
 
   return (
     <section
       aria-label="Filter rooms and check availability"
-      className="border-y border-limestone"
+      className="rounded-[20px] border border-limestone bg-chalk p-4 shadow-card sm:p-5"
     >
-      {/* Top Category Rail (Framer Motion layoutId underline) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="no-scrollbar flex items-center gap-6 overflow-x-auto pb-1 sm:gap-8 sm:pb-0"
+          className="flex flex-wrap items-center gap-1.5 sm:gap-2"
           role="group"
           aria-label="Filter by room category"
         >
@@ -90,43 +89,43 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange({ roomType: cat.value })}
-                className={`relative shrink-0 py-2 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors ${
-                  active ? 'text-ocean' : 'text-slateink hover:text-ocean'
+                className={`relative shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                  active ? 'text-white' : 'text-slateink hover:bg-mist hover:text-ocean'
                 }`}
               >
-                {cat.label}
                 {active && (
                   <motion.span
                     layoutId="room-type-filter"
-                    transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                    className="absolute inset-x-0 bottom-0 h-[1.5px] bg-terracotta"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-full bg-ocean"
                   />
                 )}
+                <span className="relative z-10">{cat.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3">
           {resultCount !== undefined && (
-            <span className="hidden text-xs text-slateink tabular-nums sm:inline">
-              {resultCount} {resultCount === 1 ? 'residence' : 'residences'}
+            <span className="hidden text-xs font-medium text-slateink tabular-nums sm:inline">
+              {resultCount} {resultCount === 1 ? 'room' : 'rooms'}
             </span>
           )}
           <button
             type="button"
             onClick={() => setPanelOpen((prev) => !prev)}
             aria-expanded={panelOpen}
-            className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-ocean transition-colors hover:text-terracotta-text"
+            className="inline-flex items-center gap-2 rounded-xl border border-limestone bg-porcelain px-3.5 py-2 text-xs font-semibold text-ocean transition-colors hover:border-teal hover:bg-teal-soft"
           >
             {panelOpen ? (
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <SlidersHorizontal className="h-3.5 w-3.5 text-terracotta" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
             )}
             Dates &amp; Filters
             {secondaryFilterCount > 0 && (
-              <span className="bg-ocean px-1.5 py-0.5 text-[11px] text-porcelain tabular-nums">
+              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-teal px-1.5 text-[11px] text-white tabular-nums">
                 {secondaryFilterCount}
               </span>
             )}
@@ -135,16 +134,15 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-terracotta-text transition-colors hover:text-ocean"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-teal-text transition-colors hover:bg-teal-soft"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
             </button>
           )}
         </div>
       </div>
 
-      {/* Collapsible Date, Price & Keyword Rail */}
       <AnimatePresence initial={false}>
         {panelOpen && (
           <motion.div
@@ -152,20 +150,20 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             onAnimationComplete={() => ScrollTrigger.refresh()}
             className="overflow-hidden"
           >
-            <div className="grid grid-cols-1 gap-5 border-t border-limestone py-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_0.85fr_1.15fr]">
+            <div className="mt-4 grid grid-cols-1 gap-4 border-t border-limestone pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.5fr_1fr_1fr_0.85fr_1.15fr]">
               <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                 <label htmlFor="filter-search" className="editorial-label">
-                  Keyword
+                  Search
                 </label>
                 <div className="relative">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
-                    strokeWidth={1.5}
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
+                    strokeWidth={1.7}
                   />
                   <input
                     id="filter-search"
@@ -173,14 +171,14 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                     value={values.search}
                     onChange={(e) => onChange({ search: e.target.value })}
                     placeholder="Terrace, courtyard, suite..."
-                    className="editorial-input-underline pl-6"
+                    className="editorial-input-underline pl-10"
                   />
                 </div>
               </div>
 
               <div className="min-w-0">
                 <label htmlFor="filter-check-in" className="editorial-label">
-                  Check-In
+                  Check-in
                 </label>
                 <input
                   id="filter-check-in"
@@ -194,7 +192,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
 
               <div className="min-w-0">
                 <label htmlFor="filter-check-out" className="editorial-label">
-                  Check-Out
+                  Check-out
                 </label>
                 <input
                   id="filter-check-out"
@@ -220,7 +218,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                   <option value="">Any</option>
                   {[1, 2, 3, 4, 5, 6].map((n) => (
                     <option key={n} value={String(n)}>
-                      {n}+ {n === 1 ? 'Guest' : 'Guests'}
+                      {n}+ {n === 1 ? 'guest' : 'guests'}
                     </option>
                   ))}
                 </select>
@@ -229,7 +227,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
               <div className="grid min-w-0 grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label htmlFor="filter-min-price" className="editorial-label">
-                    Min $
+                    Min ($)
                   </label>
                   <input
                     id="filter-min-price"
@@ -244,7 +242,7 @@ export function RoomFilters({ values, onChange, onReset, resultCount }: RoomFilt
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="filter-max-price" className="editorial-label">
-                    Max $
+                    Max ($)
                   </label>
                   <input
                     id="filter-max-price"
