@@ -350,7 +350,7 @@ export function RoomsPage() {
             </div>
           ) : (
             <div
-              className={`transition-opacity duration-200 ${loading ? 'opacity-55' : 'opacity-100'}`}
+              className={`space-y-6 transition-opacity duration-200 ${loading ? 'opacity-55' : 'opacity-100'}`}
             >
               {rooms.map((room, idx) => (
                 <RoomCard
