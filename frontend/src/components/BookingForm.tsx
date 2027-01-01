@@ -256,11 +256,11 @@ export function BookingForm({
       className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10"
     >
       {/* Left: Architectural Reservation Form */}
-      <div className="space-y-8 lg:col-span-7">
+      <div className="space-y-6 rounded-[22px] border border-limestone bg-chalk p-6 shadow-card sm:p-8 lg:col-span-7">
         {formError && (
           <div
             role="alert"
-            className={`border px-5 py-4 ${
+            className={`rounded-2xl border px-5 py-4 ${
               formError.code === 'BOOKING_CONFLICT' || formError.code === 'ROOM_UNAVAILABLE'
                 ? 'border-terracotta/45 bg-terracotta-soft text-bark'
                 : 'border-cancelled-ink/30 bg-cancelled-bg text-cancelled-ink'
@@ -289,7 +289,7 @@ export function BookingForm({
         )}
 
         {/* Step 01 */}
-        <div className="border-t border-limestone pt-8">
+        <div className="pt-1">
           <p className="editorial-eyebrow">01 / Residence &amp; Dates</p>
           <h2 className="mt-2 font-serif text-3xl text-ocean">Select Your Stay</h2>
 
@@ -594,7 +594,7 @@ export function BookingForm({
 
       {/* Right: Sticky Live Folio Estimate */}
       <aside className="lg:sticky lg:top-[104px] lg:col-span-5" aria-label="Reservation summary">
-        <div className="overflow-hidden border border-limestone bg-chalk shadow-card">
+        <div className="overflow-hidden rounded-[22px] border border-limestone bg-chalk shadow-card">
           <RoomImage
             src={selectedRoom.imageUrl}
             alt={selectedRoom.name}
