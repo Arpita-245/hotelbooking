@@ -405,7 +405,7 @@ export const openApiSpec = {
         summary: 'Revoke all active sessions for the current user',
         security: [{ cookieAuth: [] }, { bearerAuth: [] }],
         responses: {
-          '200': { description: 'All sessions revoked', content: { 'application/json': { schema: { type: 'object', properties: { data: { type: 'object', properties: { loggedOut: { type: 'boolean' }, revokedSessions: { type: 'integer' } } } } } } } },
+          '200': { description: 'All sessions revoked', content: { 'application/json': { schema: { type: 'object', properties: { data: { type: 'object', properties: { ok: { type: 'boolean' }, revokedSessions: { type: 'integer' } } } } } } } },
           '401': { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
