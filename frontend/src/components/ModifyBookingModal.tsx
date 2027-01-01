@@ -136,8 +136,8 @@ export function ModifyBookingModal({
       setError(`Stays cannot exceed ${MAX_STAY_NIGHTS} nights.`);
       return;
     }
-    if (checkInDate !== booking.checkInDate && checkInDate < today) {
-      setError(`New check-in date must be on or after ${today}.`);
+    if (checkInDate < today) {
+      setError(`Check-in date must be on or after ${today} (UTC).`);
       return;
     }
 
@@ -247,7 +247,7 @@ export function ModifyBookingModal({
               <input
                 id="modify-check-in"
                 type="date"
-                min={booking.checkInDate < today ? booking.checkInDate : today}
+                min={today}
                 required
                 value={checkInDate}
                 onChange={(e) => {
@@ -275,6 +275,12 @@ export function ModifyBookingModal({
               />
             </div>
           </div>
+
+          {booking.checkInDate < today && (
+            <p role="status" className="text-xs text-cancelled-ink">
+              This stay&apos;s check-in date is in the past (UTC). Choose {today} or a later check-in date to save changes.
+            </p>
+          )}
 
           <div>
             <label htmlFor="modify-guests" className="editorial-label">
