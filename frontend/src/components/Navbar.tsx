@@ -60,6 +60,7 @@ export function Navbar() {
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
 
   const inverted = isHome && !isScrolled && !drawerOpen;
 
@@ -173,6 +174,24 @@ export function Navbar() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus({ preventScroll: true });
+        return;
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && accountMenuRef.current) {
+        const items = Array.from(
+          accountMenuRef.current.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+        );
+        if (items.length === 0) return;
+        e.preventDefault();
+        const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const nextIndex =
+          currentIndex === -1
+            ? delta === 1
+              ? 0
+              : items.length - 1
+            : (currentIndex + delta + items.length) % items.length;
+        items[nextIndex]?.focus();
       }
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -263,7 +282,7 @@ export function Navbar() {
       />
 
       {/* Full-width flush sticky header (72px mobile / 84px desktop) */}
-      <header className="no-print fixed inset-x-0 top-0 z-40 h-[72px] w-full lg:h-[84px]">
+      <header className={`no-print fixed inset-x-0 top-0 z-40 h-[72px] w-full lg:h-[84px] ${inverted ? 'bg-ocean-deep/0 [&_:focus-visible]:outline-champagne' : ''}`}>
         <div
           ref={headerBgRef}
           aria-hidden="true"
@@ -385,10 +404,34 @@ export function Navbar() {
           {/* Group 3: Account Button / Dropdown + Primary Reserve CTA */}
           <div className="hidden shrink-0 items-center justify-end gap-3 lg:flex">
             {user ? (
-              <div ref={accountMenuRef} className="relative">
+              <div
+                ref={accountMenuRef}
+                className="relative"
+                onBlur={(e) => {
+                  if (
+                    accountMenuOpen &&
+                    e.relatedTarget instanceof Node &&
+                    !e.currentTarget.contains(e.relatedTarget)
+                  ) {
+                    setAccountMenuOpen(false);
+                  }
+                }}
+              >
                 <button
+                  ref={accountTriggerRef}
                   type="button"
                   onClick={() => setAccountMenuOpen((o) => !o)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown' && !accountMenuOpen) {
+                      e.preventDefault();
+                      setAccountMenuOpen(true);
+                      requestAnimationFrame(() => {
+                        accountMenuRef.current
+                          ?.querySelector<HTMLElement>('[role="menuitem"]')
+                          ?.focus();
+                      });
+                    }
+                  }}
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
                   className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-medium transition-all duration-200 ${
@@ -564,7 +607,7 @@ export function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-              className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col border-l border-limestone bg-porcelain p-6 shadow-floating"
+              className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col overflow-y-auto border-l border-limestone bg-porcelain p-6 shadow-floating"
             >
               <div className="flex items-center justify-between border-b border-limestone pb-5">
                 <BrandLogo variant="monogram" tone="dark" sizeClassName="h-[34px]" />
