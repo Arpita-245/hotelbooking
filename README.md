@@ -26,7 +26,7 @@ A full-stack hotel reservation and inventory management application built with *
 - ✅ Human-readable booking reference codes (`AGH-YYYY-XXXXXX`) + case-insensitive guest lookup
 - ✅ Role-based authentication (`HttpOnly` JWT cookie + Bearer fallback) & scoped guest `X-Booking-Token` receipts
 - ✅ Admin KPI dashboard (`GET /api/admin/stats`) + room inventory CRUD with safe `ON DELETE RESTRICT` handling
-- ✅ Isolated Vitest + Supertest integration test suite (`24/24` passing against `hotel_booking_test`)
+- ✅ Isolated Vitest + Supertest integration test suite (`30/30` passing against `hotel_booking_test`)
 - ✅ Versioned additive PostgreSQL migrations (`001_initial_schema.sql`, `002_phase7_engineering.sql`) preserving existing data
 - ✅ Full auth lifecycle: `15m` access JWT + rotating `7d` SHA-256 refresh sessions (`refresh_sessions`), revocation, `/profile`, password change, and `logout-all`
 - ✅ Complete booking lifecycle: `confirmed` → `checked_in` → `checked_out` / `cancelled`, transactional modification, and `EXCLUDE USING gist` overlap blocking for both `confirmed` and `checked_in`
@@ -275,7 +275,7 @@ To protect customer PII, `GET /api/bookings` and `/admin` require an authenticat
 2. **Defense-in-depth pricing & validation:** Walk through how Zod blocks bad calendar dates, INT4 overflow, and boolean coercion at the boundary, while the booking transaction reads `rooms.price_per_night` directly from PostgreSQL and snapshots it with integer-cent math—never trusting client totals.
 3. **Practical privacy & authorization:** Describe why public endpoints expose zero PII, why anonymous guests receive a scoped `X-Booking-Token` for receipt/cancel actions, and why account ownership matches `user_id` strictly rather than email strings to stop unverified email takeover.
 4. **Clean relational modeling:** Highlight `ON DELETE RESTRICT` on `rooms` (preserving booking history via soft availability toggles), the stored generated `nights` column, and `updated_at` triggers keeping timestamps consistent.
-5. **Test discipline:** Point to `backend/tests/api.test.ts`—24 real-PostgreSQL integration tests covering the 5-way `Promise.all` concurrency race, back-to-back stays, refresh token rotation & revocation, profile/password change, transactional modification, check-in overlap blocking / check-out release, CSV formula neutralization, RBAC/takeover regressions, missing-`sid` JWT rejection, audit trail assertions, OpenAPI JSON, and a safety guard preventing accidental truncation of non-test DBs.
+5. **Test discipline:** Point to `backend/tests/api.test.ts`—30 real-PostgreSQL integration tests covering the 5-way `Promise.all` concurrency race, back-to-back stays, room search UTC/30-night bounds, early & expired check-in/edit guards, refresh token rotation & revocation, profile/password change, transactional modification, check-in overlap blocking / check-out release, CSV formula neutralization, RBAC/takeover regressions, missing-`sid` JWT rejection, audit trail assertions, OpenAPI JSON, and a safety guard preventing accidental truncation of non-test DBs.
 
 ---
 
