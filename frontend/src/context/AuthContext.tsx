@@ -34,7 +34,8 @@ function hasSessionHintCookie(): boolean {
 
 function clearSessionHintCookie(): void {
   if (typeof document === 'undefined') return;
-  document.cookie = 'agh_has_session=; Path=/; Max-Age=0; SameSite=Lax';
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `agh_has_session=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -108,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authSeqRef.current += 1;
     try {
       await api.logout();
+    } catch {
+      // Clear local session state even if the network logout request fails.
     } finally {
       clearSessionHintCookie();
       clearAllBookingTokens();
