@@ -242,7 +242,7 @@ export function BookingReceipt({
                   type="button"
                   onClick={onRequestCancel}
                   disabled={cancelling}
-                  className="inline-flex items-center gap-2 border border-cancelled-ink/35 bg-chalk px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cancelled-ink transition-colors hover:bg-cancelled-bg disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl border border-cancelled-ink/35 bg-chalk px-5 py-2.5 text-sm font-semibold text-cancelled-ink transition-colors hover:bg-cancelled-bg disabled:opacity-50"
                 >
                   <XCircle className="h-4 w-4" aria-hidden="true" />
                   Cancel Reservation
