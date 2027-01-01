@@ -1,7 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { RoomImage } from '../components/RoomImage';
@@ -17,7 +28,8 @@ function safeNextPath(raw: string | null): string | null {
     !raw.startsWith('//') &&
     !raw.includes('\\') &&
     !/[\u0000-\u001F\u007F]/.test(raw) &&
-    !raw.toLowerCase().startsWith('/login')
+    !raw.toLowerCase().startsWith('/login') &&
+    !raw.toLowerCase().startsWith('/staff')
   ) {
     return raw;
   }
@@ -29,14 +41,20 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextPath = safeNextPath(searchParams.get('next'));
+  const requestedMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(requestedMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    setMode(requestedMode);
+  }, [requestedMode]);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -53,8 +71,8 @@ export function LoginPage() {
       setFieldErrors({ fullName: ['Please enter your full name.'] });
       return;
     }
-    if (!email.trim()) {
-      setFieldErrors({ email: ['Please enter your email address.'] });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setFieldErrors({ email: ['Please enter a valid email address.'] });
       return;
     }
     if (password.length < (mode === 'register' ? 8 : 1)) {
@@ -65,6 +83,10 @@ export function LoginPage() {
             : 'Please enter your password.',
         ],
       });
+      return;
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      setFieldErrors({ password: ['Password must be 72 UTF-8 bytes or fewer.'] });
       return;
     }
 
@@ -92,7 +114,7 @@ export function LoginPage() {
         setError(err.message);
         if (err.details) setFieldErrors(err.details);
       } else {
-        setError('Unable to complete authentication. Please try again.');
+        setError('Unable to sign you in right now. Please try again.');
       }
     } finally {
       setSubmitting(false);
@@ -100,42 +122,83 @@ export function LoginPage() {
   };
 
   return (
-    <div className="subpage-shell editorial-container">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 overflow-hidden border border-limestone bg-chalk shadow-editorial lg:grid-cols-12">
-        {/* Left Full-Height Architectural Photography */}
-        <div className="relative hidden overflow-hidden bg-ocean lg:col-span-5 lg:flex lg:min-h-[500px] lg:flex-col lg:justify-end">
-          <div className="absolute inset-0">
-            <RoomImage
-              src="/images/hero-lobby.png"
-              alt="Aurelia Grand architectural limestone lobby"
-              aspectClassName="h-full w-full"
-            />
+    <div className="grid min-h-screen grid-cols-1 bg-white lg:grid-cols-2">
+      {/* Left 50% Immersive Coastal Photography (compact header on mobile) */}
+      <div className="relative h-52 overflow-hidden bg-ocean sm:h-64 lg:sticky lg:top-0 lg:h-screen">
+        <RoomImage
+          src="/images/hero-pool.png"
+          alt="Aurelia Grand coastal infinity pool overlooking calm horizon waters"
+          aspectClassName="h-full w-full"
+          eager
+          highPriority
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-ocean-deep/90 via-ocean/40 to-ocean-deep/45"
+        />
+
+        <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-8 lg:p-12">
+          <div className="flex items-center justify-between gap-4">
+            <Link to="/" aria-label="Aurelia Grand Hotel home">
+              <BrandLogo tone="white" sizeClassName="h-[32px] lg:h-[42px]" />
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-ocean lg:hidden"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Home
+            </Link>
           </div>
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-ocean-deep/90 via-ocean/35 to-ocean-deep/35"
-          />
-          <div className="relative z-10 mb-auto p-9">
-            <BrandLogo variant="monogram" tone="white" sizeClassName="h-[44px]" />
-          </div>
-          <div className="relative z-10 p-9 text-porcelain">
-            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-sand">
-              Aurelia Grand Ledger
+
+          <div className="hidden max-w-md space-y-5 text-white lg:block">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-champagne backdrop-blur-sm">
+              Guest Experience
             </p>
-            <p className="mt-2 font-serif text-3xl leading-[1.1]">
-              Every stay, folio, and arrival detail in one calm ledger.
+            <h2 className="font-serif text-5xl font-light leading-[1.05]">
+              Your coastal stays, effortlessly organized.
+            </h2>
+            <p className="text-sm leading-relaxed text-white/80">
+              View upcoming reservations, download receipts, adjust stay dates, and keep your
+              guest details ready for every arrival.
             </p>
-            <p className="mt-3 text-xs leading-relaxed text-porcelain/80">
-              Sign in as a guest to manage reservations, or use authorized staff
-              credentials for the operations console.
-            </p>
+            <ul className="space-y-2.5 pt-2 text-sm text-white/90">
+              {[
+                'Instant access to every reservation made with your account',
+                'Modify dates, guest count, or cancel directly online',
+                'Print-ready stay receipts anytime',
+              ].map((benefit) => (
+                <li key={benefit} className="flex items-center gap-2.5">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-champagne"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
+      </div>
 
-        {/* Right Porcelain Auth Ledger */}
-        <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
+      {/* Right 50% Clean White Authentication Surface */}
+      <main className="flex flex-col justify-between bg-porcelain px-6 py-8 sm:px-10 lg:bg-white lg:px-14 lg:py-10 xl:px-20">
+        <div className="hidden items-center justify-between lg:flex">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-xl border border-limestone bg-porcelain px-4 py-2 text-xs font-semibold text-ocean transition-colors hover:border-teal hover:bg-teal-soft"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Home
+          </Link>
+          <span className="text-xs font-medium text-slateink">Direct Guest Portal</span>
+        </div>
+
+        <div className="mx-auto w-full max-w-md py-6 lg:py-10">
+          {/* Segmented Mode Switch */}
           <div
-            className="inline-flex gap-7 border-b border-limestone"
+            className="grid grid-cols-2 rounded-2xl border border-limestone bg-mist/70 p-1.5"
             role="tablist"
             aria-label="Authentication mode"
           >
@@ -156,149 +219,188 @@ export function LoginPage() {
                       const next = idx === 0 ? 'register' : 'login';
                       switchMode(next);
                       document.getElementById(`auth-tab-${next}`)?.focus();
-                    } else if (e.key === 'Home') {
-                      e.preventDefault();
-                      switchMode('login');
-                      document.getElementById('auth-tab-login')?.focus();
-                    } else if (e.key === 'End') {
-                      e.preventDefault();
-                      switchMode('register');
-                      document.getElementById('auth-tab-register')?.focus();
                     }
                   }}
-                  className={`relative pb-3 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors ${
+                  className={`relative rounded-xl py-2.5 text-sm font-semibold transition-colors ${
                     active ? 'text-ocean' : 'text-slateink hover:text-ocean'
                   }`}
                 >
-                  {item === 'login' ? 'Sign In' : 'Create Account'}
                   {active && (
                     <motion.span
-                      layoutId="auth-mode"
-                      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                      className="absolute inset-x-0 -bottom-px h-[2px] bg-terracotta"
+                      layoutId="guest-auth-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-xl bg-white shadow-sm"
                     />
                   )}
+                  <span className="relative z-10">
+                    {item === 'login' ? 'Sign In' : 'Create Account'}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <header className="mt-8">
-            <p className="editorial-eyebrow">
-              {mode === 'login' ? 'Welcome Back' : 'Guest Registration'}
-            </p>
-            <h1 className="mt-2 font-serif text-4xl leading-tight text-ocean sm:text-5xl">
-              {mode === 'login' ? 'Sign in to Aurelia Grand' : 'Create your guest account'}
-            </h1>
-            <p className="mt-2.5 text-sm text-slateink">
-              {mode === 'login'
-                ? 'Access personal stay records or authorized staff operations.'
-                : 'Create an account so reservations booked while signed in appear in My Stays.'}
-            </p>
-          </header>
-
-          {error && (
-            <ErrorBanner
-              className="mt-6"
-              title={mode === 'login' ? 'Sign in unsuccessful' : 'Registration unsuccessful'}
-              message={error}
-            />
-          )}
-
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-8 space-y-6">
-            {mode === 'register' && (
-              <div>
-                <label htmlFor="auth-name" className="editorial-label">
-                  Full Name
-                </label>
-                <input
-                  id="auth-name"
-                  type="text"
-                  autoComplete="name"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Elena Vance"
-                  aria-invalid={Boolean(fieldErrors.fullName)}
-                  aria-describedby={fieldErrors.fullName?.[0] ? 'auth-name-error' : undefined}
-                  className="editorial-input-underline"
-                />
-                {fieldErrors.fullName?.[0] && (
-                  <p id="auth-name-error" className="mt-1.5 text-xs text-cancelled-ink">
-                    {fieldErrors.fullName[0]}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="auth-email" className="editorial-label">
-                Email Address
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email?.[0] ? 'auth-email-error' : undefined}
-                className="editorial-input-underline"
-              />
-              {fieldErrors.email?.[0] && (
-                <p id="auth-email-error" className="mt-1.5 text-xs text-cancelled-ink">
-                  {fieldErrors.email[0]}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="auth-password" className="editorial-label">
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'login' ? 'Enter your password' : 'Minimum 8 characters'}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password?.[0] ? 'auth-password-error' : undefined}
-                className="editorial-input-underline"
-              />
-              {fieldErrors.password?.[0] && (
-                <p id="auth-password-error" className="mt-1.5 text-xs text-cancelled-ink">
-                  {fieldErrors.password[0]}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary w-full py-4"
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={mode}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-8"
             >
-              {submitting
-                ? 'Please wait...'
-                : mode === 'login'
-                  ? 'Sign In'
-                  : 'Create Guest Account'}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+              <header>
+                <h1 className="font-serif text-4xl leading-tight text-ocean sm:text-[42px]">
+                  {mode === 'login' ? 'Welcome back' : 'Create your account'}
+                </h1>
+                <p className="mt-2 text-sm text-slateink">
+                  {mode === 'login'
+                    ? 'Sign in to view and manage your upcoming stays.'
+                    : 'Join to keep all your reservations and receipts in one place.'}
+                </p>
+              </header>
 
-          <div className="mt-8 flex items-start gap-2.5 border-t border-limestone pt-6 text-xs text-slateink">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ocean" strokeWidth={1.6} />
+              {error && (
+                <ErrorBanner
+                  className="mt-5"
+                  title={mode === 'login' ? 'Sign in unsuccessful' : 'Could not create account'}
+                  message={error}
+                />
+              )}
+
+              <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-7 space-y-5">
+                {mode === 'register' && (
+                  <div>
+                    <label htmlFor="auth-name" className="editorial-label">
+                      Full name
+                    </label>
+                    <div className="relative">
+                      <User
+                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
+                        strokeWidth={1.7}
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="auth-name"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        value={fullName}
+                        onChange={(e) => {
+                          setFullName(e.target.value);
+                          setFieldErrors((prev) => ({ ...prev, fullName: [] }));
+                        }}
+                        placeholder="Elena Vance"
+                        aria-invalid={Boolean(fieldErrors.fullName?.[0])}
+                        className="editorial-input pl-10"
+                      />
+                    </div>
+                    {fieldErrors.fullName?.[0] && (
+                      <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.fullName[0]}</p>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="auth-email" className="editorial-label">
+                    Email address
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="auth-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, email: [] }));
+                      }}
+                      placeholder="you@example.com"
+                      aria-invalid={Boolean(fieldErrors.email?.[0])}
+                      className="editorial-input pl-10"
+                    />
+                  </div>
+                  {fieldErrors.email?.[0] && (
+                    <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.email[0]}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="auth-password" className="editorial-label">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slateink"
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                      required
+                      maxLength={128}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, password: [] }));
+                      }}
+                      placeholder={
+                        mode === 'login' ? 'Enter your password' : 'At least 8 characters'
+                      }
+                      aria-invalid={Boolean(fieldErrors.password?.[0])}
+                      className="editorial-input pl-10 pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slateink transition-colors hover:text-ocean"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {fieldErrors.password?.[0] && (
+                    <p className="mt-1.5 text-xs text-cancelled-ink">{fieldErrors.password[0]}</p>
+                  )}
+                </div>
+
+                <button type="submit" disabled={submitting} className="btn-primary w-full py-3.5">
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Please wait...
+                    </>
+                  ) : (
+                    <>
+                      {mode === 'login' ? 'Sign In' : 'Create Account'}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </form>
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="mt-7 flex items-start gap-2.5 rounded-2xl border border-limestone bg-mist/60 p-4 text-xs leading-relaxed text-slateink">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal" strokeWidth={1.8} aria-hidden="true" />
             <p>
-              Sessions use HTTP-only cookies. No account is needed to reserve a residence or
-              open a folio using your{' '}
+              Sessions stay securely signed in with HTTP-only cookies. No account is required to
+              find a stay using your{' '}
               <Link
                 to="/bookings"
-                className="font-medium text-terracotta-text underline underline-offset-4 hover:text-ocean"
+                className="font-semibold text-teal-text underline underline-offset-4 hover:text-ocean"
               >
                 reference code
               </Link>
@@ -306,7 +408,17 @@ export function LoginPage() {
             </p>
           </div>
         </div>
-      </div>
+
+        <p className="text-center text-xs text-slateink lg:text-left">
+          Hotel team member?{' '}
+          <Link
+            to="/staff/login"
+            className="font-semibold text-ocean underline underline-offset-4 hover:text-teal"
+          >
+            Open Staff Login
+          </Link>
+        </p>
+      </main>
     </div>
   );
 }
