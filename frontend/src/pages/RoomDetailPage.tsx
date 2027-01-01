@@ -215,8 +215,7 @@ export function RoomDetailPage() {
 
             {/* Amenities */}
             <div>
-              <p className="editorial-eyebrow">Residence Appointments</p>
-              <h2 className="mt-1.5 font-serif text-3xl text-ocean">Included Amenities</h2>
+              <h2 className="font-serif text-3xl text-ocean">Included Amenities</h2>
               {room.amenities.length > 0 ? (
                 <ul className="mt-5 grid grid-cols-1 divide-y divide-limestone border-y border-limestone sm:grid-cols-2 sm:gap-x-8">
                   {room.amenities.map((amenity, idx) => (
