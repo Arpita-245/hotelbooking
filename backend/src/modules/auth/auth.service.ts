@@ -13,7 +13,11 @@ import {
   signSessionToken,
 } from '../../utils/tokens';
 import { recordAuditLog } from '../audit/audit.service';
-import { emitAdminAuditChanged } from '../events/events.hub';
+import {
+  closeAdminEventClientsForSession,
+  closeAdminEventClientsForUser,
+  emitAdminAuditChanged,
+} from '../events/events.hub';
 import * as authRepo from './auth.repo';
 import type {
   ChangePasswordInput,
@@ -140,7 +144,17 @@ export async function login(input: LoginInput, meta?: SessionMeta): Promise<Auth
   }
 
   const user = mapUserRow(row);
-  return issueSession(user, meta);
+  const result = await issueSession(user, meta);
+  await recordAuditLog({
+    requestId: meta?.requestId,
+    actorUserId: user.id,
+    actorRole: user.role,
+    action: 'auth.login_succeeded',
+    entityType: 'auth',
+    entityId: user.id,
+  });
+  emitAdminAuditChanged();
+  return result;
 }
 
 export async function refreshSession(
@@ -183,18 +197,32 @@ export async function refreshSession(
 
 export async function logoutSession(
   rawRefreshToken: string | undefined,
-  sessionId?: string,
+  actor?: AuthUser,
+  requestId?: string,
 ): Promise<void> {
-  if (sessionId) {
-    await authRepo.revokeSessionById(sessionId);
+  if (actor?.sessionId) {
+    await authRepo.revokeSessionById(actor.sessionId);
+    closeAdminEventClientsForSession(actor.sessionId);
   }
   if (rawRefreshToken && rawRefreshToken.trim().length >= 32) {
     await authRepo.revokeSessionByHash(hashRefreshToken(rawRefreshToken.trim()));
+  }
+  if (actor) {
+    await recordAuditLog({
+      requestId,
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'auth.logout',
+      entityType: 'auth',
+      entityId: actor.id,
+    });
+    emitAdminAuditChanged();
   }
 }
 
 export async function logoutAllSessions(user: AuthUser, requestId?: string): Promise<number> {
   const revokedCount = await authRepo.revokeAllUserSessions(user.id);
+  closeAdminEventClientsForUser(user.id);
   await recordAuditLog({
     requestId,
     actorUserId: user.id,
@@ -243,25 +271,35 @@ export async function changePassword(
   input: ChangePasswordInput,
   meta?: SessionMeta,
 ): Promise<AuthResult> {
+  // Verify current password & hash outside the DB transaction so bcrypt (~250ms) never holds row locks.
+  const currentRow = await authRepo.findUserById(user.id);
+  if (!currentRow) {
+    throw new HttpError(404, 'NOT_FOUND', 'User account not found.');
+  }
+  const valid = await bcrypt.compare(input.currentPassword, currentRow.password_hash);
+  if (!valid) {
+    throw new HttpError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
+  }
+
   const newHash = await bcrypt.hash(input.newPassword, BCRYPT_COST);
   const client = await pool.connect();
   let released = false;
 
   try {
     await client.query('BEGIN');
-    const row = await authRepo.findUserByIdForUpdate(user.id, client);
-    if (!row) {
-      throw new HttpError(404, 'NOT_FOUND', 'User account not found.');
+    const updatedRes = await client.query<{ id: number }>(
+      `UPDATE users
+       SET password_hash = $1, password_changed_at = NOW()
+       WHERE id = $2 AND password_hash = $3
+       RETURNING id`,
+      [newHash, user.id, currentRow.password_hash],
+    );
+    if ((updatedRes.rowCount ?? 0) !== 1) {
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Password changed concurrently. Please retry.');
     }
 
-    const valid = await bcrypt.compare(input.currentPassword, row.password_hash);
-    if (!valid) {
-      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
-    }
-
-    await authRepo.updateUserPassword(user.id, newHash, client);
     const revokedCount = await authRepo.revokeAllUserSessions(user.id, undefined, client);
-    const freshSession = await issueSession(mapUserRow(row), meta, client);
+    const freshSession = await issueSession(mapUserRow(currentRow), meta, client);
 
     await recordAuditLog(
       {
@@ -277,6 +315,7 @@ export async function changePassword(
     );
 
     await client.query('COMMIT');
+    closeAdminEventClientsForUser(user.id);
     emitAdminAuditChanged();
     return freshSession;
   } catch (err) {
