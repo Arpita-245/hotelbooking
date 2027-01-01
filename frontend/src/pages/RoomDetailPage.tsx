@@ -152,7 +152,7 @@ export function RoomDetailPage() {
         </Link>
 
         {/* Expansive Hero Photo with GSAP Clip Reveal */}
-        <div ref={heroWrapRef} className="mt-5 overflow-hidden border border-limestone bg-sand">
+        <div ref={heroWrapRef} className="mt-5 overflow-hidden rounded-[22px] border border-limestone bg-mist shadow-card">
           <RoomImage
             src={room.imageUrl}
             alt={`${room.name} interior view`}
@@ -267,7 +267,7 @@ export function RoomDetailPage() {
 
           {/* Sticky Reservation Panel */}
           <aside className="lg:sticky lg:top-[104px] lg:col-span-5" aria-label="Reserve this residence">
-            <div className="border border-limestone bg-chalk p-6 shadow-card sm:p-7">
+            <div className="rounded-[22px] border border-limestone bg-chalk p-6 shadow-card sm:p-7">
               <div className="flex items-baseline justify-between border-b border-limestone pb-4">
                 <div>
                   <span className="font-serif text-4xl text-ocean lining-nums tabular-nums">
