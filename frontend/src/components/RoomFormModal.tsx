@@ -141,8 +141,16 @@ export function RoomFormModal({
       setLocalError('Description must be at least 10 characters.');
       return;
     }
-    if (!imageUrl.trim()) {
-      setLocalError('Please provide a valid image path.');
+    const trimmedImageUrl = imageUrl.trim();
+    if (
+      !trimmedImageUrl ||
+      trimmedImageUrl.length > 500 ||
+      /[\u0000-\u001F\u007F\\]/.test(trimmedImageUrl) ||
+      !((trimmedImageUrl.startsWith('/') && !trimmedImageUrl.startsWith('//')) || /^https?:\/\//i.test(trimmedImageUrl))
+    ) {
+      setLocalError(
+        'Image URL must be a relative path starting with / or an http(s) URL without backslashes or control characters.',
+      );
       return;
     }
 
@@ -189,12 +197,12 @@ export function RoomFormModal({
           onClick={onClose}
           disabled={submitting}
           aria-label="Close room editor"
-          className="absolute right-4 top-4 p-2 text-slateink hover:bg-sand/70 hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute right-4 top-4 rounded-lg p-2 text-slateink hover:bg-sand/70 hover:text-ocean disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <p className="editorial-eyebrow">Inventory Ledger</p>
+        <p className="editorial-eyebrow">Room Inventory</p>
         <h2 id="room-form-modal-title" className="mt-1.5 font-serif text-3xl text-ocean">
           {editingRoom ? `Edit ${editingRoom.name}` : 'Create New Residence'}
         </h2>
