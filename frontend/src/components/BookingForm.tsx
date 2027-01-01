@@ -301,9 +301,9 @@ export function BookingForm({
           </div>
         )}
 
-        {/* Step 01 */}
+        {/* Step 1 */}
         <div className="pt-1">
-          <p className="editorial-eyebrow">01 / Residence &amp; Dates</p>
+          <p className="editorial-eyebrow">Step 1 &middot; Residence &amp; Dates</p>
           <h2 className="mt-2 font-serif text-3xl text-ocean">Select Your Stay</h2>
 
           <div className="mt-7 space-y-6">
@@ -491,9 +491,9 @@ export function BookingForm({
           </div>
         </div>
 
-        {/* Step 02 */}
+        {/* Step 2 */}
         <div className="border-t border-limestone pt-8">
-          <p className="editorial-eyebrow">02 / Guest Details</p>
+          <p className="editorial-eyebrow">Step 2 &middot; Guest Details</p>
           <h2 className="mt-2 font-serif text-3xl text-ocean">Primary Guest Details</h2>
 
           <div className="mt-7 space-y-6">
