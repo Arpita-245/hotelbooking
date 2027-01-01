@@ -554,22 +554,22 @@ export function AdminPage() {
   if (!user) {
     return (
       <div className="subpage-shell editorial-container">
-        <div className="mx-auto max-w-lg border border-limestone bg-chalk p-7 text-center shadow-card sm:p-9">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-bronze/70 bg-porcelain text-ocean">
-            <Lock className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+        <div className="mx-auto max-w-lg rounded-[22px] border border-limestone bg-chalk p-8 text-center shadow-card sm:p-10">
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-ocean text-champagne">
+            <Lock className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />
           </div>
-          <p className="editorial-eyebrow">Protected Console</p>
-          <h1 className="mt-2 font-serif text-4xl text-ocean">Staff Sign In Required</h1>
+          <p className="editorial-eyebrow">Restricted Area</p>
+          <h1 className="mt-1.5 font-serif text-4xl text-ocean">Staff Portal Sign In</h1>
           <p className="mt-3 text-sm leading-relaxed text-slateink">
-            Accessing the property booking ledger and room inventory requires authorized
-            administrator credentials.
+            Accessing the property booking ledger, customer records, and room inventory requires
+            authorized administrator credentials.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link to="/login?next=/admin" className="btn-primary">
-              Sign In to Console
+            <Link to="/staff/login" className="btn-primary">
+              Go to Staff Login
             </Link>
             <Link to="/bookings" className="btn-secondary">
-              Guest Lookup
+              Guest My Stays
             </Link>
           </div>
         </div>
@@ -580,22 +580,22 @@ export function AdminPage() {
   if (user.role !== 'admin') {
     return (
       <div className="subpage-shell editorial-container">
-        <div className="mx-auto max-w-lg border border-limestone bg-chalk p-7 text-center shadow-card sm:p-9">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center border border-cancelled-ink/30 bg-cancelled-bg text-cancelled-ink">
-            <ShieldAlert className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+        <div className="mx-auto max-w-lg rounded-[22px] border border-limestone bg-chalk p-8 text-center shadow-card sm:p-10">
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-cancelled-bg text-cancelled-ink">
+            <ShieldAlert className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />
           </div>
           <p className="editorial-eyebrow">Access Restricted</p>
-          <h1 className="mt-2 font-serif text-4xl text-ocean">Administrator Only</h1>
+          <h1 className="mt-1.5 font-serif text-4xl text-ocean">Administrator Only</h1>
           <p className="mt-3 text-sm leading-relaxed text-slateink">
-            Signed in as <strong>{user.email}</strong> (guest role). Only authorized
-            Aurelia Grand staff may view the full bookings ledger or edit inventory.
+            Signed in as <strong>{user.email}</strong> (guest account). Only authorized
+            Aurelia Grand staff may view the full bookings ledger or edit room inventory.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link to="/bookings" className="btn-primary">
-              View My Reservations
+              Go to My Stays
             </Link>
-            <Link to="/rooms" className="btn-secondary">
-              Browse Residences
+            <Link to="/staff/login" className="btn-secondary">
+              Staff Login
             </Link>
           </div>
         </div>
@@ -687,7 +687,7 @@ export function AdminPage() {
         {/* Live PostgreSQL KPI Strip */}
         <section
           aria-label="Property metrics"
-          className="grid grid-cols-2 gap-px border border-limestone bg-limestone sm:grid-cols-3 lg:grid-cols-6"
+          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"
         >
           {[
             { label: 'Total Rooms', value: stats ? `${stats.availableRooms}/${stats.totalRooms}` : '-' },
@@ -706,20 +706,20 @@ export function AdminPage() {
           ].map((metric) => (
             <div
               key={metric.label}
-              className={`p-4 sm:p-5 ${
+              className={`rounded-[20px] border p-5 shadow-card ${
                 metric.ocean
-                  ? 'col-span-2 bg-ocean text-porcelain sm:col-span-3 lg:col-span-1'
-                  : 'bg-chalk text-ocean'
+                  ? 'col-span-2 border-ocean bg-ocean text-white sm:col-span-3 lg:col-span-1'
+                  : 'border-limestone bg-chalk text-ocean'
               }`}
             >
               <p
-                className={`text-[11px] font-medium uppercase tracking-[0.14em] ${
-                  metric.ocean ? 'text-sand/90' : 'text-slateink'
+                className={`text-xs font-medium ${
+                  metric.ocean ? 'text-champagne' : 'text-slateink'
                 }`}
               >
                 {metric.label}
               </p>
-              <p className="mt-2 font-serif text-2xl leading-none lining-nums tabular-nums sm:text-3xl">
+              <p className="mt-2 font-serif text-3xl leading-none lining-nums tabular-nums">
                 {metric.value}
               </p>
             </div>
@@ -728,11 +728,14 @@ export function AdminPage() {
 
         {/* Recent Reservations Live Snapshot */}
         {stats && stats.recentBookings.length > 0 && (
-          <section aria-label="Recent reservations" className="border border-limestone bg-chalk p-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
+          <section
+            aria-label="Recent reservations"
+            className="rounded-[20px] border border-limestone bg-chalk p-5 shadow-card"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-2xl text-ocean">Recent Reservations</h2>
-              <span className="text-[11px] uppercase tracking-[0.14em] text-slateink tabular-nums">
-                {stats.checkedInBookings} checked in &middot; {stats.checkedOutBookings} checked out
+              <span className="text-xs font-medium text-slateink tabular-nums">
+                {stats.checkedInBookings} checked in &middot; {stats.checkedOutBookings} completed
               </span>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
@@ -741,7 +744,7 @@ export function AdminPage() {
                   key={recent.id}
                   to={`/confirmation/${encodeURIComponent(recent.referenceCode)}`}
                   state={{ booking: recent }}
-                  className="border border-limestone bg-porcelain p-3 transition-colors hover:border-ocean"
+                  className="rounded-2xl border border-limestone bg-porcelain p-3.5 transition-all hover:-translate-y-0.5 hover:border-teal hover:bg-white hover:shadow-card"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-ocean tabular-nums">
@@ -803,7 +806,7 @@ export function AdminPage() {
         {/* BOOKINGS TAB */}
         {activeTab === 'bookings' && (
           <section role="tabpanel" aria-label="Bookings ledger" className="space-y-5">
-            <div className="flex flex-col gap-4 border border-limestone bg-chalk p-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-4 rounded-[20px] border border-limestone bg-chalk p-5 shadow-card lg:flex-row lg:items-end lg:justify-between">
               <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1 sm:max-w-sm">
                   <label htmlFor="admin-booking-search" className="editorial-label">
@@ -906,9 +909,9 @@ export function AdminPage() {
               />
             ) : (
               <>
-                <div className="overflow-x-auto border border-limestone bg-chalk">
+                <div className="overflow-x-auto rounded-[20px] border border-limestone bg-chalk shadow-card">
                   <table className="min-w-full divide-y divide-limestone text-left text-sm">
-                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                    <thead className="bg-mist/80 text-xs font-semibold text-ocean">
                       <tr>
                         <th scope="col" className="px-4 py-3">Reference</th>
                         <th scope="col" className="px-4 py-3">Guest</th>
@@ -1054,9 +1057,9 @@ export function AdminPage() {
                 {rooms.map((room) => (
                   <article
                     key={room.id}
-                    className="flex flex-col gap-4 border border-limestone bg-chalk p-5 sm:flex-row"
+                    className="flex flex-col gap-4 rounded-[20px] border border-limestone bg-chalk p-5 shadow-card transition-all hover:shadow-card-hover sm:flex-row"
                   >
-                    <div className="w-full shrink-0 sm:w-40">
+                    <div className="w-full shrink-0 overflow-hidden rounded-2xl sm:w-40">
                       <RoomImage
                         src={room.imageUrl}
                         alt={room.name}
@@ -1123,7 +1126,7 @@ export function AdminPage() {
         {/* CUSTOMERS TAB */}
         {activeTab === 'customers' && (
           <section role="tabpanel" aria-label="Customer directory" className="space-y-5">
-            <div className="border border-limestone bg-chalk p-5">
+            <div className="rounded-[20px] border border-limestone bg-chalk p-5 shadow-card">
               <label htmlFor="admin-customer-search" className="editorial-label">
                 Search Customers
               </label>
@@ -1152,9 +1155,9 @@ export function AdminPage() {
               <EmptyState title="No customers found" description="Registered guests will appear here." />
             ) : (
               <>
-                <div className="overflow-x-auto border border-limestone bg-chalk">
+                <div className="overflow-x-auto rounded-[20px] border border-limestone bg-chalk shadow-card">
                   <table className="min-w-full divide-y divide-limestone text-left text-sm">
-                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                    <thead className="bg-mist/80 text-xs font-semibold text-ocean">
                       <tr>
                         <th scope="col" className="px-4 py-3">Customer</th>
                         <th scope="col" className="px-4 py-3">Phone</th>
@@ -1219,7 +1222,7 @@ export function AdminPage() {
         {/* AUDIT LOGS TAB */}
         {activeTab === 'audit' && (
           <section role="tabpanel" aria-label="Audit logs" className="space-y-5">
-            <div className="flex flex-col gap-4 border border-limestone bg-chalk p-5 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-4 rounded-[20px] border border-limestone bg-chalk p-5 shadow-card sm:flex-row sm:items-end">
               <div className="flex-1 sm:max-w-sm">
                 <label htmlFor="admin-audit-search" className="editorial-label">
                   Search Audit Trail
@@ -1266,9 +1269,9 @@ export function AdminPage() {
               <EmptyState title="No audit entries yet" description="Mutations will appear here automatically." />
             ) : (
               <>
-                <div className="overflow-x-auto border border-limestone bg-chalk">
+                <div className="overflow-x-auto rounded-[20px] border border-limestone bg-chalk shadow-card">
                   <table className="min-w-full divide-y divide-limestone text-left text-xs">
-                    <thead className="bg-sand/45 text-[11px] font-medium uppercase tracking-[0.14em] text-slateink">
+                    <thead className="bg-mist/80 text-xs font-semibold text-ocean">
                       <tr>
                         <th scope="col" className="px-4 py-3">Timestamp</th>
                         <th scope="col" className="px-4 py-3">Action</th>
