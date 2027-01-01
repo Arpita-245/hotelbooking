@@ -35,7 +35,6 @@ export function RoomCard({
   const bookParams = new URLSearchParams(query);
   bookParams.set('roomId', String(room.id));
   const bookUrl = `/book?${bookParams.toString()}`;
-  const displayIndex = index !== undefined ? String(index + 1).padStart(2, '0') : null;
 
   if (variant === 'spread') {
     return (
@@ -61,7 +60,6 @@ export function RoomCard({
           </Link>
           <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-ocean/85 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
-              {displayIndex ? `${displayIndex} · ` : ''}
               {room.roomType}
             </span>
           </div>
