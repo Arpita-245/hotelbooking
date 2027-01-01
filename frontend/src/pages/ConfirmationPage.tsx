@@ -186,12 +186,12 @@ export function ConfirmationPage() {
   if (needsLookup) {
     return (
       <div className="subpage-shell editorial-container">
-        <div className="folio-paper mx-auto max-w-lg border border-limestone p-6 shadow-editorial sm:p-9">
-          <div className="mb-5 flex h-11 w-11 items-center justify-center border border-bronze/60 bg-porcelain text-ocean">
-            <Lock className="h-4 w-4" strokeWidth={1.5} />
+        <div className="folio-paper mx-auto max-w-lg rounded-[22px] border border-limestone p-7 shadow-editorial sm:p-9">
+          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-soft text-teal">
+            <Lock className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />
           </div>
-          <p className="editorial-eyebrow">Protected Reservation Folio</p>
-          <h1 className="mt-2 font-serif text-4xl text-ocean">Verify Your Email</h1>
+          <p className="editorial-eyebrow">Protected Reservation</p>
+          <h1 className="mt-1.5 font-serif text-4xl text-ocean">Verify Your Email</h1>
           <p className="mt-3 text-sm leading-relaxed text-slateink">
             To protect guest privacy, enter the confirmation email associated with{' '}
             <strong className="font-mono text-xs text-ocean">{normalizedRef}</strong> to
@@ -305,8 +305,8 @@ export function ConfirmationPage() {
         <div className="no-print mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-start gap-4">
             {booking.status === 'confirmed' && (
-              <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center border border-confirmed-ink/25 bg-confirmed-bg text-confirmed-ink">
-                <CheckCircle2 className="h-5 w-5" strokeWidth={1.5} />
+              <div className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-confirmed-bg text-confirmed-ink">
+                <CheckCircle2 className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
               </div>
             )}
             <div>
