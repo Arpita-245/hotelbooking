@@ -92,13 +92,7 @@ export const attachSession: RequestHandler = (req, _res, next) => {
   }
 
   const user = verifySessionToken(token);
-  if (!user) {
-    next();
-    return;
-  }
-
-  if (!user.sessionId) {
-    req.user = user;
+  if (!user || !user.sessionId) {
     next();
     return;
   }
